@@ -408,7 +408,7 @@ export async function ask(text, image, label) {
   const parts = [{ text: text || 'What am I looking at? Identify it and give the most useful details.' }];
   for (const im of images) parts.push({ inline_data: { mime_type: im.type, data: im.data } });
   const body = { system_instruction: { parts: [{ text: PERSONA + '\n' + context() + '\n' + TEXT_RULES + (st.tr ? '\n' + translateRules() : '') }] },
-    contents: [...hist, { role: 'user', parts }] };
+    contents: [...hist.slice(-12), { role: 'user', parts }] };
   body.system_instruction.parts[0].text += ext.rules.map(r => '\n' + r).join('');
   try {
     let data;

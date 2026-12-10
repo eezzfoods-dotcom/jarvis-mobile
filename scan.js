@@ -1,7 +1,7 @@
 // scan.js — Scan mode: live camera with HUD labels on what Jarvis sees. Tap a label, or "Ask about this", for more.
 import { $, esc, st, generate, LITE_FIRST, shrink, photoChoices, ask, toast, errText } from './app.js';
 
-const EVERY_MS = 6000;   // one look every 6 s keeps inside the free tier's per-minute limit
+const EVERY_MS = 10000;   // one look every 10 s: each look is a Gemini request from the daily allowance
 let stream = null, timer = null, busy = false, lastFrame = null, items = [];
 const video = $('#scan video'), svg = $('#scan svg'), msg = $('#scanMsg');
 
