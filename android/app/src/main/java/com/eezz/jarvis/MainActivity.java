@@ -66,14 +66,22 @@ public class MainActivity extends Activity {
             && u.getPath() != null && u.getPath().startsWith("/jarvis-mobile");
     }
 
+    /** Permission requests carry only the site's origin (https://host/), no path. */
+    static boolean ourOrigin(Uri u) {
+        return u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost());
+    }
+
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().getDecorView().setBackgroundColor(BG);
         web = new WebView(this);
         web.setBackgroundColor(BG);
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+        frame.setBackgroundColor(BG);
+        frame.addView(web);
         if (Build.VERSION.SDK_INT >= 35) {   // Android 15+ draws apps edge to edge: keep the page clear of the status and nav bars
-            web.setOnApplyWindowInsetsListener((v, insets) -> {
+            frame.setOnApplyWindowInsetsListener((v, insets) -> {
                 Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
                 v.setPadding(i.left, i.top, i.right, i.bottom);
                 return WindowInsets.CONSUMED;
@@ -97,7 +105,7 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new Chrome());
-        setContentView(web);
+        setContentView(frame);
         tts = new TextToSpeech(this, status -> {
             ttsReady = status == TextToSpeech.SUCCESS;
             if (ttsReady) emit("voices", "list", voicesJson());
@@ -279,7 +287,7 @@ public class MainActivity extends Activity {
     // ── mic, camera, location and photo picking for the page ──────────────────
     class Chrome extends WebChromeClient {
         @Override public void onPermissionRequest(PermissionRequest req) {
-            if (!ours(req.getOrigin())) { req.deny(); return; }
+            if (!ourOrigin(req.getOrigin())) { req.deny(); return; }
             List<String> need = new ArrayList<>();
             for (String r : req.getResources()) {
                 if (r.equals(PermissionRequest.RESOURCE_AUDIO_CAPTURE) && !has(Manifest.permission.RECORD_AUDIO)) need.add(Manifest.permission.RECORD_AUDIO);
@@ -291,7 +299,7 @@ public class MainActivity extends Activity {
         }
 
         @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
-            if (!ours(Uri.parse(origin))) { cb.invoke(origin, false, false); return; }
+            if (!ourOrigin(Uri.parse(origin))) { cb.invoke(origin, false, false); return; }
             if (has(Manifest.permission.ACCESS_FINE_LOCATION) || has(Manifest.permission.ACCESS_COARSE_LOCATION)) { cb.invoke(origin, true, false); return; }
             geoCb = cb; geoOrigin = origin;
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_GEO);
