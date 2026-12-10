@@ -23,28 +23,45 @@ let stopNow = null;
 export const recording = () => !!stopNow;
 export const stopRecording = () => stopNow?.();
 
-// Resolves { type:'audio/wav', data } once the speaker pauses, or null if nobody spoke.
-// shortcut: fixed energy thresholds, not a real voice-activity model; upgrade if noisy shops cut people off.
-export async function record({ onLevel, quiet = 1300, max = 20000, wait = 7000 } = {}) {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+// Auto gain is off on purpose: it boosts far voices and the TV up to the level of the person holding the phone.
+export const MIC = { audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: false } };
+
+// Is this chunk someone speaking close to the phone? A voice near the mic is far louder than the room's
+// background (TV, other people talking), so it must stand well above a noise floor that follows the room.
+// shortcut: loudness only, not a real voice model; upgrade if loud shops still get through.
+export function voiceGate(near = true) {
+  let floor = .01, peak = 0;
+  return c => {
+    let sum = 0; for (let k = 0; k < c.length; k++) sum += c[k] * c[k];
+    const rms = Math.sqrt(sum / c.length) / 32768;
+    peak = Math.max(rms, peak * .998);   // the loudest recent speaker; halves in about 3 s
+    // Once someone close has spoken, sound under a third of their level (the TV, the next table) stops counting.
+    const voice = rms > Math.max(near ? .02 : .012, floor * (near ? 4 : 2.5), near ? peak * .3 : 0);
+    floor = rms < floor ? floor * .7 + rms * .3 : voice ? floor : floor * .995 + rms * .005;   // drops fast, rises slowly
+    return { rms, voice };
+  };
+}
+
+// Resolves { type:'audio/wav', data } with just the speech (plus a little either side), or null if nobody spoke near the phone.
+export async function record({ onLevel, near = true, quiet = 900, max = 20000, wait = 7000 } = {}) {
+  const stream = await navigator.mediaDevices.getUserMedia(MIC);
   const ctx = new AudioContext({ sampleRate: RATE });
   await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
   const node = new AudioWorkletNode(ctx, 'rec');
   ctx.createMediaStreamSource(stream).connect(node);
-  const chunks = []; let floor = 0, n = 0, spoke = false, lastVoice = 0; const t0 = performance.now();
+  const chunks = [], gate = voiceGate(near); let first = -1, last = -1, lastVoice = 0; const t0 = performance.now();
   return new Promise(done => {
     const finish = () => {
       stopNow = null; node.port.onmessage = null; stream.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); onLevel?.(0);
-      done(spoke ? { type: 'audio/wav', data: b64(wav(chunks)) } : null);
+      const pad = Math.ceil(RATE * .3 / 128);   // ~0.3 s either side so first and last syllables are kept
+      done(first < 0 ? null : { type: 'audio/wav', data: b64(wav(chunks.slice(Math.max(0, first - pad), last + pad))) });
     };
     stopNow = finish;
     node.port.onmessage = e => {
       const c = e.data; chunks.push(c);
-      let sum = 0; for (let k = 0; k < c.length; k++) sum += c[k] * c[k];
-      const rms = Math.sqrt(sum / c.length) / 32768, now = performance.now();
+      const { rms, voice } = gate(c), now = performance.now(), spoke = first >= 0;
       onLevel?.(Math.min(.6, rms * 6));
-      if (n++ < 20) { floor = Math.max(floor, rms); return; }          // first ~150 ms: learn the room's noise level
-      if (rms > Math.max(.02, floor * 2.5)) { spoke = true; lastVoice = now; }
+      if (voice) { if (!spoke) first = chunks.length - 1; last = chunks.length - 1; lastVoice = now; }
       if ((spoke && now - lastVoice > quiet) || now - t0 > max || (!spoke && now - t0 > wait)) finish();
     };
   });

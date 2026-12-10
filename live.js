@@ -1,6 +1,7 @@
 // live.js — Live conversation: a two-way voice call with Gemini Live, interruptible.
 // Same setup as the PC Jarvis (main.py): 16 kHz PCM up, 24 kHz PCM down, transcripts both ways.
 import { $, st, PERSONA, context, tools, setState, toast, setLiveChip } from './app.js';
+import { MIC, voiceGate } from './hear.js';
 
 const LIVE_MODEL = 'models/gemini-3.1-flash-live-preview';
 const URL_ = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
@@ -34,7 +35,7 @@ export async function start() {
   on = true; ready = false; setLiveChip(true);
   setState('thinking', 'Connecting live…'); $('#said').textContent = ''; $('#reply').textContent = '';
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    stream = await navigator.mediaDevices.getUserMedia(MIC);
   } catch (e) { stop(); setState('', 'Microphone blocked — allow it in site settings.'); return; }
 
   ws = new WebSocket(`${URL_}?key=${encodeURIComponent(st.key)}`);
@@ -45,6 +46,8 @@ export async function start() {
 Put anything worth reading on screen with show_panel or show_chart instead of reading it all out. Use the other functions to act, remember and set reminders. Use Google Search for anything current.\n${context()}` }] },
     tools: [{ googleSearch: {} }, { functionDeclarations: FUNCS }],
     inputAudioTranscription: {}, outputAudioTranscription: {},
+    // Be slow to decide someone started talking (background) and quick to decide they stopped (faster replies).
+    realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', silenceDurationMs: 500 } },
     contextWindowCompression: { slidingWindow: {} },
   } });
   ws.onmessage = async e => {
@@ -79,11 +82,15 @@ process(i){const c=i[0][0];if(!c)return true;for(let k=0;k<c.length;k++){const v
 if(this.n===this.b.length){this.port.postMessage(this.b.buffer.slice(0));this.n=0}}return true}}registerProcessor('pcm',P)`;
   await micCtx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
   node = new AudioWorkletNode(micCtx, 'pcm');
+  const gate = voiceGate(st.near !== false); let heldUntil = 0;
   node.port.onmessage = e => {
-    const pcm = new Int16Array(e.data);
+    let pcm = new Int16Array(e.data);
+    // Only voices close to the phone reach Gemini; the room in between is sent as silence (kept 0.6 s after each word).
+    if (gate(pcm).voice) heldUntil = performance.now() + 600;
+    else if (performance.now() > heldUntil) { pcm = new Int16Array(pcm.length); }
     let peak = 0; for (let k = 0; k < pcm.length; k += 8) peak = Math.max(peak, Math.abs(pcm[k]));
     if (!sources.length) $('#reactor').style.setProperty('--lvl', Math.min(.6, peak / 32768 * 2).toFixed(2));
-    send({ realtimeInput: { audio: { data: b64(e.data), mimeType: 'audio/pcm;rate=16000' } } });
+    send({ realtimeInput: { audio: { data: b64(pcm.buffer), mimeType: 'audio/pcm;rate=16000' } } });
   };
   micCtx.createMediaStreamSource(stream).connect(node);
   await micCtx.resume();

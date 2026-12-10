@@ -372,13 +372,21 @@ function checkReminders(start) {
 // Same order as the PC Jarvis (core/gemini.py): fastest healthy ones first; 2.5 models are closed to new keys.
 export const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.6-flash', 'gemini-flash-latest'];
 export const LITE_FIRST = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash'];
+// Gemini 3 models think before every reply unless told not to; for a phone assistant speed matters more.
 export async function generate(body, models = MODELS) {
   let last, busy = false;
+  body = { ...body, generationConfig: { thinkingConfig: { thinkingLevel: 'minimal' }, ...body.generationConfig } };
   for (const m of models) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.key }, body: JSON.stringify(body) });
-    if (r.ok) return r.json();
-    last = { status: r.status, msg: (await r.json().catch(() => ({}))).error?.message || 'HTTP ' + r.status };
+    let r, quick = true;
+    for (;;) {
+      const b = quick ? body : { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: undefined } };
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.key }, body: JSON.stringify(b) });
+      if (r.ok) return r.json();
+      last = { status: r.status, msg: (await r.json().catch(() => ({}))).error?.message || 'HTTP ' + r.status };
+      if (quick && r.status === 400 && /think/i.test(last.msg)) { quick = false; continue; }   // this model can't skip thinking: ask normally
+      break;
+    }
     if (r.status === 401 || r.status === 403 || /api key/i.test(last.msg)) { busy = false; break; }  // the key is refused: no model will help
     if ([429, 500, 503, 504].includes(r.status)) busy = true;
     // anything else (busy, retired, unsupported) → try the next model
@@ -406,8 +414,10 @@ export async function ask(text, image, label) {
     catch (e) { if ([400, 429, 503].includes(e.status)) data = await generate(body); else throw e; }  // search quota/limits → answer without it
     const cand = data.candidates?.[0];
     let heard = '';
-    const reply = (cand?.content?.parts || []).map(p => p.text || '').join('').replace(/^\s*HEARD:\s*(.*)$/m, (_, h) => { heard = h.trim(); return ''; }).trim() || 'I have nothing on that, I am afraid.';
+    const raw = (cand?.content?.parts || []).map(p => p.text || '').join('');
+    const reply = raw.replace(/^\s*HEARD:\s*(.*)$/m, (_, h) => { heard = h.trim(); return ''; }).trim() || 'I have nothing on that, I am afraid.';
     if (heard) $('#said').textContent = '“' + heard + '”';
+    else if (/^\s*HEARD:\s*$/m.test(raw) && reply === 'I have nothing on that, I am afraid.') { setState('', 'Only background sound — ' + idle()); if (st.wake) setTimeout(wakeListen, 400); return; }
     const sources = (cand?.groundingMetadata?.groundingChunks || []).map(c => c.web).filter(w => w && /^https?:/.test(w.uri)).slice(0, 5);
     hist.push({ role: 'user', parts: [{ text: heard || parts[0].text }] }, { role: 'model', parts: [{ text: reply }] });
     save();
@@ -464,7 +474,7 @@ function after() { setState('', idle()); if (st.hf && !live?.on) setTimeout(list
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
-const VOICE = 'My spoken request is in this audio. Start your reply with one line "HEARD: <my exact words, in the script of the language I spoke>", then answer in the same language I spoke.';
+const VOICE = 'My spoken request is in this audio. Only the person speaking close to the phone counts: ignore background voices, TV, music and noise. Start your reply with one line "HEARD: <their exact words, in the script of the language they spoke>", then answer in the same language they spoke. If there is no clear request from someone close to the phone, reply with only the line "HEARD:" and nothing else.';
 async function listen() {
   if (live?.on) { live.stop(); return; }
   if (recording()) { stopRecording(); return; }
@@ -474,7 +484,7 @@ async function listen() {
   speechSynthesis.cancel(); beep();
   setState('listening', 'Listening… speak in any language');
   let audio;
-  try { audio = await record({ onLevel: v => $('#reactor').style.setProperty('--lvl', v.toFixed(2)) }); }
+  try { audio = await record({ near: st.near !== false, onLevel: v => $('#reactor').style.setProperty('--lvl', v.toFixed(2)) }); }
   catch (e) { setState('', 'Microphone blocked — allow it in site settings.'); return; }
   if (!audio) { setState('', 'Did not hear anything. ' + idle()); if (st.wake) setTimeout(wakeListen, 400); return; }
   beep(660);
@@ -588,13 +598,14 @@ function openSettings() {
   $('#key').value = st.key || ''; $('#pc').value = st.pc || '';
   $('#lang').innerHTML = opts(LANGS, st.lang); $('#to').innerHTML = opts(LANGS, st.to);
   $('#lvoice').innerHTML = opts(Object.fromEntries(LIVE_VOICES.map(v => [v, v])), st.lvoice || 'Charon');
+  $('#near').value = st.near === false ? '0' : '1';
   fillVoices(); $('#sheet').classList.add('on');
 }
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = fillVoices;
 $('#gear').onclick = openSettings;
 $('#sheet').onsubmit = e => {
   e.preventDefault();
-  Object.assign(st, { key: $('#key').value.trim(), voice: $('#voice').value, pc: $('#pc').value.trim(), lang: $('#lang').value, to: $('#to').value, lvoice: $('#lvoice').value });
+  Object.assign(st, { key: $('#key').value.trim(), voice: $('#voice').value, pc: $('#pc').value.trim(), lang: $('#lang').value, to: $('#to').value, lvoice: $('#lvoice').value, near: $('#near').value === '1' });
   save(); swapLabel(); $('#sheet').classList.remove('on'); setState('', 'Ready. Tap the reactor and speak');
 };
 
