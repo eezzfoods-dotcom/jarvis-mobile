@@ -390,8 +390,17 @@ function show(p, sources) {
 }
 
 // ── voice out / in (normal mode) ────────────────────────────────────────────
+// Which language a reply is written in, from its script, so Tamil text is never read by an English voice.
+const SCRIPTS = [[/[\u0B80-\u0BFF]/, 'ta-IN'], [/[\u0900-\u097F]/, 'hi-IN'], [/[\u0C00-\u0C7F]/, 'te-IN'], [/[\u0C80-\u0CFF]/, 'kn-IN'],
+  [/[\u0D00-\u0D7F]/, 'ml-IN'], [/[\u0980-\u09FF]/, 'bn-IN'], [/[\u0A80-\u0AFF]/, 'gu-IN'], [/[\u0A00-\u0A7F]/, 'pa-IN'], [/[\u0600-\u06FF]/, 'ur-IN']];
+export const scriptLang = t => (SCRIPTS.find(([re]) => re.test(t)) || [])[1] || '';
+const warned = {};
 export function speak(text, lang) {
   if (!('speechSynthesis' in window) || !text) return after();
+  lang ||= scriptLang(text);
+  if (lang && !speechSynthesis.getVoices().some(v => v.lang.toLowerCase().startsWith(lang.slice(0, 2))) && !warned[lang]) {
+    warned[lang] = 1; toast(`No ${LANGS[lang] || lang} voice on this phone. Install it: Android Settings → Text-to-speech → Speech Services by Google → Install voice data.`);
+  }
   const u = new SpeechSynthesisUtterance(text.replace(/[*#_]/g, ''));
   const want = (lang || st.lang || '').slice(0, 2).toLowerCase();
   const vs = speechSynthesis.getVoices();
@@ -518,4 +527,4 @@ if (!st.key) setState('', 'Tap ⚙ to add your Gemini key');
 checkReminders(true);
 setInterval(checkReminders, 15e3);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
-window.__jm = { parse, actionLink, cleanChart, tools, mem, rems, photoChoices };   // for the self-check
+window.__jm = { scriptLang, parse, actionLink, cleanChart, tools, mem, rems, photoChoices };   // for the self-check
