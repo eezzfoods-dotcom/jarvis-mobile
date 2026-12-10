@@ -2,6 +2,36 @@
 // live.js (Live voice) and scan.js (camera HUD) are loaded on demand and use the exports below.
 
 import { record, recording, stopRecording, beep } from './hear.js';
+// Inside the Jarvis Android app, the phone's own speech recogniser and voice stand in for Chrome's (the app's WebView has neither).
+export const NATIVE = window.JarvisNative || null;
+if (NATIVE) {
+  const cbs = {}; let seq = 0;
+  window.__native = (id, type, data) => cbs[id]?.(type, data);
+  class NativeSR {
+    constructor() { this.id = 'sr' + ++seq; this.lang = ''; this.continuous = false; this.interimResults = false; }
+    start() {
+      cbs[this.id] = (type, d) => {
+        if (type === 'start') this.onstart?.();
+        else if (type === 'result') this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: d.text }], { isFinal: d.final })] });
+        else if (type === 'error') this.onerror?.({ error: d });
+        else if (type === 'end') { delete cbs[this.id]; this.onend?.(); }
+      };
+      NATIVE.srStart(this.id, this.lang || navigator.language);
+    }
+    stop() { NATIVE.srStop(this.id); }
+    abort() { NATIVE.srAbort(this.id); }
+  }
+  window.SpeechRecognition = window.webkitSpeechRecognition = NativeSR;
+  let voices = [];
+  try { voices = JSON.parse(NATIVE.ttsVoices()); } catch (e) {}
+  const synth = { onvoiceschanged: null, getVoices: () => voices,
+    speak(u) { const id = 'tts' + ++seq; cbs[id] = t => { if (t === 'end') { delete cbs[id]; u.onend?.(); } };
+      NATIVE.ttsSpeak(id, u.text, u.lang || u.voice?.lang || '', u.voice?.name || '', u.rate || 1); },
+    cancel() { NATIVE.ttsStop(); } };
+  cbs.voices = (t, d) => { voices = d; synth.onvoiceschanged?.(); };
+  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; this.lang = ''; this.voice = null; this.rate = 1; } };
+}
 export const $ = s => document.querySelector(s);
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -28,6 +58,7 @@ const LIVE_VOICES = ['Charon', 'Puck', 'Kore', 'Fenrir', 'Aoede', 'Leda', 'Orus'
 
 // Feature modules plug in here: extra context for Gemini, extra reply lines, photo options.
 export const ext = { context: [], rules: [], lines: {}, photo: [] };
+if (NATIVE) ext.context.push(() => 'This is the Jarvis Android app: spotify, media, youtube, maps, navigate, alarm and timer actions happen by themselves, so say they are being done. Only calls and messages need the user to tap a button.');
 
 // ── text ────────────────────────────────────────────────────────────────────
 const inline = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
@@ -82,6 +113,7 @@ export const TEXT_RULES = `Reply format, strictly:
    ACTION {json} - make the phone do something. Allowed json: {"type":"call","number":"+..."} {"type":"sms","number":"+...","text":"..."}
      {"type":"whatsapp","number":"+...","text":"..."} {"type":"maps","query":"..."} {"type":"navigate","to":"..."} {"type":"youtube","query":"..."}
      {"type":"spotify","query":"song, artist or playlist"} - use for any request to play music.
+     {"type":"media","cmd":"next|previous|pause|play"} - skip, go back, pause or resume the music already playing.
      {"type":"web","url":"https://..."} {"type":"alarm","hour":7,"minute":30} {"type":"timer","seconds":300} {"type":"pc"}
      For call/sms/whatsapp leave "number" empty if unknown; the user will pick a contact.
      The phone shows a button for every ACTION and cannot press it by itself: say "tap the button to …", never claim it is already done.
@@ -266,7 +298,16 @@ function chartCard(spec) {
 export const tools = {
   panel(title, body) { addCard(card('', `<h2>${esc(title)}</h2>${md(body)}`)); return 'shown'; },
   chart(spec) { const el = chartCard(spec); if (!el) return 'chart data was invalid'; addCard(el); return 'shown'; },
-  action(a) { addCard(actionCard(a || {})); return 'button shown; the user taps it to confirm'; },
+  action(a) {
+    a = a || {};
+    if (a.type === 'media') { const ok = NATIVE?.media(String(a.cmd || '')); toast(ok ? '🎵 ' + a.cmd : 'Music control needs the Jarvis Android app'); return ok ? 'done' : 'not available here'; }
+    // In the Android app, things that are safe to open straight away open without a tap; calls and messages still wait for one.
+    if (NATIVE && a.type === 'spotify' && NATIVE.playMusic(String(a.query || ''))) { toast('▶ Playing on Spotify'); return 'playing'; }
+    addCard(actionCard(a));
+    const l = NATIVE && ['youtube', 'maps', 'navigate', 'alarm', 'timer'].includes(a.type) && actionLink(a);
+    if (l && NATIVE.open(l.url)) return 'opened';
+    return 'button shown; the user taps it to confirm';
+  },
   remember(fact) {
     fact = String(fact || '').trim().slice(0, 200);
     if (!fact || mem.some(m => m.fact.toLowerCase() === fact.toLowerCase())) return 'already known';
@@ -453,7 +494,7 @@ function wakeListen() {
   r.onend = () => { wakeRec = null; if (hit) listen(); else if (st.wake) setTimeout(wakeListen, Math.min(10000, 300 + wakeFails * 2000)); };
   try { r.start(); } catch (e) { wakeRec = null; }
 }
-async function keepAwake() { try { if (st.wake && !document.hidden) wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {} }
+async function keepAwake() { NATIVE?.keepScreenOn(!!st.wake); try { if (st.wake && !document.hidden) wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && st.wake) { keepAwake(); wakeListen(); } });
 
 function listenSR() {
@@ -510,7 +551,7 @@ function wakeChip() { chip('wake').setAttribute('aria-pressed', !!st.wake); }
 chip('wake').onclick = () => {
   st.wake = !st.wake; save(); wakeChip();
   if (st.wake) { keepAwake(); toast('Say “Hey Jarvis”, wait for the beep, then speak. The screen stays on while this is on.'); setState('', idle()); wakeListen(); }
-  else { wakeRec?.abort(); wakeLock?.release?.().catch(() => {}); wakeLock = null; setState('', idle()); }
+  else { wakeRec?.abort(); NATIVE?.keepScreenOn(false); wakeLock?.release?.().catch(() => {}); wakeLock = null; setState('', idle()); }
 };
 wakeChip(); if (st.wake) { setState('', idle()); keepAwake(); setTimeout(wakeListen, 1500); }
 chip('live').onclick = async () => {
@@ -577,3 +618,12 @@ checkReminders(true);
 setInterval(checkReminders, 15e3);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 window.__jm = { scriptLang, parse, actionLink, cleanChart, tools, mem, rems, photoChoices };   // for the self-check
+
+// Android back button (app): close whatever is open on top; false means nothing was open.
+window.__back = () => {
+  const o = [...document.querySelectorAll('#scan.on, #full.on, .ov.on, .sheet.on')].pop();
+  if (!o) return false;
+  const x = o.querySelector('#scanClose, #full .x, [data-close]');
+  x ? x.click() : o.classList.remove('on');
+  return true;
+};

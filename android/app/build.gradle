@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.eezz.jarvis'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.eezz.jarvis'
+        minSdk 29
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    // The signing key lives outside the repo (never commit it): pass its path and passwords in the environment.
+    signingConfigs {
+        release {
+            storeFile System.getenv('JARVIS_KEYSTORE') ? file(System.getenv('JARVIS_KEYSTORE')) : null
+            storePassword System.getenv('JARVIS_KEY_PASS')
+            keyAlias 'jarvis'
+            keyPassword System.getenv('JARVIS_KEY_PASS')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('JARVIS_KEYSTORE') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

@@ -1,6 +1,6 @@
 // meet.js — Meeting notes: record a meeting or call, then get a transcript, summary, decisions,
 // action items and reminders. Audio is sent in 5-minute parts so long meetings fit Gemini's request size.
-import { esc, st, toast, generate, overlay, store, present, tools, PERSONA, context, TEXT_RULES, errText, setState } from './app.js';
+import { esc, st, toast, generate, overlay, store, present, tools, PERSONA, context, TEXT_RULES, errText, setState, NATIVE } from './app.js';
 import { addCmd } from './home.js';
 import { wav, b64, WORKLET } from './hear.js';
 
@@ -47,6 +47,7 @@ async function start() {
   ctx.createMediaStreamSource(stream).connect(node);
   parts = []; cur = []; curLen = 0; t0 = Date.now();
   try { lock = await navigator.wakeLock?.request('screen'); } catch (e) {}
+  NATIVE?.keepScreenOn(true);
   timer = setInterval(() => {
     const s = Math.floor((Date.now() - t0) / 1000);
     $o('#mtTime').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -57,7 +58,7 @@ async function start() {
 }
 
 function release() {
-  clearInterval(timer); stream?.getTracks().forEach(t => t.stop()); ctx?.close().catch(() => {}); lock?.release?.().catch(() => {});
+  clearInterval(timer); NATIVE?.keepScreenOn(false); stream?.getTracks().forEach(t => t.stop()); ctx?.close().catch(() => {}); lock?.release?.().catch(() => {});
   stream = ctx = node = lock = null;
 }
 async function stop() {
