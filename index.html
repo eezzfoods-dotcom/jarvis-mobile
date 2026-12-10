@@ -317,6 +317,10 @@ small{color:var(--dim)}
   <label for="voice">Phone voice (normal mode)</label><select id="voice"></select>
   <label for="lvoice">Live mode voice</label><select id="lvoice"></select>
   <label for="near">Listen to</label><select id="near"><option value="1">Only voices close to the phone</option><option value="0">The whole room (quiet places)</option></select>
+  <label for="groq">Free backup when Gemini runs out: Groq key (free at console.groq.com)</label>
+  <input id="groq" type="password" autocomplete="off" placeholder="gsk_…">
+  <label for="or">Second free backup: OpenRouter key (free at openrouter.ai)</label>
+  <input id="or" type="password" autocomplete="off" placeholder="sk-or-…">
   <label for="pc">PC Jarvis dashboard address (optional, home Wi-Fi)</label>
   <input id="pc" type="url" placeholder="http://192.168.1.10:8000">
   <div class="row"><button type="submit" class="go">Save</button><button type="button" data-close>Close</button></div>

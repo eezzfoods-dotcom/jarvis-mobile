@@ -2,6 +2,7 @@
 // live.js (Live voice) and scan.js (camera HUD) are loaded on demand and use the exports below.
 
 import { record, recording, stopRecording, beep } from './hear.js';
+import { freeGenerate } from './free.js';
 // Inside the Jarvis Android app, the phone's own speech recogniser and voice stand in for Chrome's (the app's WebView has neither).
 export const NATIVE = window.JarvisNative || null;
 if (NATIVE) {
@@ -373,7 +374,20 @@ function checkReminders(start) {
 export const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.6-flash', 'gemini-flash-latest'];
 export const LITE_FIRST = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash'];
 // Gemini 3 models think before every reply unless told not to; for a phone assistant speed matters more.
-export async function generate(body, models = MODELS) {
+// After Gemini says its allowance is used up, go straight to the free backups for a while instead of asking it again.
+let geminiRestUntil = 0, toldFree = false;
+async function viaFree(body, keys) {
+  const d = await freeGenerate(body, keys);
+  if (!toldFree) { toldFree = true; toast(`Gemini allowance used up: answering with free ${d.via === 'groq' ? 'Groq' : 'OpenRouter'}`); }
+  return d;
+}
+// free: false for answers that must be current (watchlist prices): the backups cannot search the web and would guess.
+export async function generate(body, models = MODELS, { free = true } = {}) {
+  const keys = { groq: st.groq, openrouter: st.or }, backup = free && !!(keys.groq || keys.openrouter);
+  if (backup && Date.now() < geminiRestUntil) {
+    if (body.tools) { const e = new Error('Gemini allowance used up (quota)'); e.status = 429; throw e; }   // callers retry without web search
+    try { return await viaFree(body, keys); } catch (e) { /* backups failed too: try Gemini after all */ }
+  }
   let last, busy = false;
   body = { ...body, generationConfig: { thinkingConfig: { thinkingLevel: 'minimal' }, ...body.generationConfig } };
   for (const m of models) {
@@ -391,11 +405,15 @@ export async function generate(body, models = MODELS) {
     if ([429, 500, 503, 504].includes(r.status)) busy = true;
     // anything else (busy, retired, unsupported) → try the next model
   }
+  if (QUOTA.test(last.msg) || last.status === 429) geminiRestUntil = Date.now() + 10 * 60e3;
+  if (backup && busy && !body.tools) {
+    try { return await viaFree(body, keys); } catch (e) { last.msg += ' — free backup failed too: ' + e.message; }
+  }
   const err = new Error(last.msg);
   err.status = busy ? 503 : last.status; throw err;
 }
 export const QUOTA = /quota|exceeded|resource.?exhausted|rate.?limit/i;
-export const QUOTA_TEXT = 'Your free Gemini allowance is used up for now. It refills every day (at 1:30 pm India time), or turn on billing for your key in Google AI Studio.';
+export const QUOTA_TEXT = 'Your free Gemini allowance is used up for now. It refills every day at 1:30 pm India time. Add a free Groq or OpenRouter key in ⚙ so Jarvis keeps answering meanwhile.';
 export const errText = e => QUOTA.test(e.message) ? QUOTA_TEXT : /api key/i.test(e.message) ? 'That API key was refused. Check it in settings.'
   : e.status === 503 ? 'Google\'s servers are busy right now. Try again in a minute.' : 'Error: ' + e.message;
 
@@ -601,13 +619,14 @@ function openSettings() {
   $('#lang').innerHTML = opts(LANGS, st.lang); $('#to').innerHTML = opts(LANGS, st.to);
   $('#lvoice').innerHTML = opts(Object.fromEntries(LIVE_VOICES.map(v => [v, v])), st.lvoice || 'Charon');
   $('#near').value = st.near === false ? '0' : '1';
+  $('#groq').value = st.groq || ''; $('#or').value = st.or || '';
   fillVoices(); $('#sheet').classList.add('on');
 }
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = fillVoices;
 $('#gear').onclick = openSettings;
 $('#sheet').onsubmit = e => {
   e.preventDefault();
-  Object.assign(st, { key: $('#key').value.trim(), voice: $('#voice').value, pc: $('#pc').value.trim(), lang: $('#lang').value, to: $('#to').value, lvoice: $('#lvoice').value, near: $('#near').value === '1' });
+  Object.assign(st, { key: $('#key').value.trim(), voice: $('#voice').value, pc: $('#pc').value.trim(), lang: $('#lang').value, to: $('#to').value, lvoice: $('#lvoice').value, near: $('#near').value === '1', groq: $('#groq').value.trim(), or: $('#or').value.trim() });
   save(); swapLabel(); $('#sheet').classList.remove('on'); setState('', 'Ready. Tap the reactor and speak');
 };
 

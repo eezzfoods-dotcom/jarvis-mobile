@@ -43,7 +43,7 @@ Reply with a JSON array only, no other text: [{"id":number,"value":"current valu
   try {
     let data;
     try { data = await generate({ contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }] }); }
-    catch (e) { if ([400, 429, 503].includes(e.status)) data = await generate({ contents: [{ role: 'user', parts: [{ text: prompt }] }] }); else throw e; }
+    catch (e) { if ([400, 429, 503].includes(e.status)) data = await generate({ contents: [{ role: 'user', parts: [{ text: prompt }] }] }, undefined, { free: false }); else throw e; }
     const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
     const alerts = applyResults(JSON.parse(text.match(/\[[\s\S]*\]/)?.[0] || '[]'));
     lastCheck = Date.now(); store.set('jm.watchT', lastCheck);
