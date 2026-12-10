@@ -394,7 +394,9 @@ export async function generate(body, models = MODELS) {
   const err = new Error(last.msg);
   err.status = busy ? 503 : last.status; throw err;
 }
-export const errText = e => /key/i.test(e.message) ? 'That API key was refused. Check it in settings.'
+export const QUOTA = /quota|exceeded|resource.?exhausted|rate.?limit/i;
+export const QUOTA_TEXT = 'Your free Gemini allowance is used up for now. It refills every day (at 1:30 pm India time), or turn on billing for your key in Google AI Studio.';
+export const errText = e => QUOTA.test(e.message) ? QUOTA_TEXT : /api key/i.test(e.message) ? 'That API key was refused. Check it in settings.'
   : e.status === 503 ? 'Google\'s servers are busy right now. Try again in a minute.' : 'Error: ' + e.message;
 
 export async function ask(text, image, label) {
