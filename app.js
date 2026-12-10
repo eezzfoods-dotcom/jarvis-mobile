@@ -402,7 +402,7 @@ export async function generate(body, models = MODELS, { free = true } = {}) {
       const b = quick ? body : { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: undefined } };
       r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.key }, body: JSON.stringify(b) });
-      if (r.ok) return r.json();
+      if (r.ok) { const j = await r.json(); j.via = m; return j; }
       last = { status: r.status, msg: (await r.json().catch(() => ({}))).error?.message || 'HTTP ' + r.status };
       if (quick && r.status === 400 && /think/i.test(last.msg)) { quick = false; continue; }   // this model can't skip thinking: ask normally
       break;
@@ -435,7 +435,8 @@ export async function checkKeys() {
   }));
   return res.join(' · ') || 'No keys saved';
 }
-export const errText = e => QUOTA.test(e.message) ? QUOTA_TEXT : /api key/i.test(e.message) ? 'Google refused your Gemini key. Open ⚙ and tap Save: Jarvis will check which key is wrong.'
+export const errText = e => /free backup failed too: /.test(e.message) ? 'Gemini is used up and the free backup failed too: ' + e.message.split('free backup failed too: ')[1].slice(0, 160)
+  : QUOTA.test(e.message) ? QUOTA_TEXT : /api key/i.test(e.message) ? 'Google refused your Gemini key. Open ⚙ and tap Save: Jarvis will check which key is wrong.'
   : e.status === 503 ? 'Google\'s servers are busy right now. Try again in a minute.' : 'Error: ' + e.message;
 
 export async function ask(text, image, label) {
@@ -443,7 +444,7 @@ export async function ask(text, image, label) {
   if (!st.key) { openSettings(); setState('', 'Add your Gemini key first'); return; }
   if (live?.on && !images.length) { live.sendText(text); return; }
   $('#said').textContent = label || (text ? '“' + text + '”' : '');
-  setState('thinking', 'Thinking…');
+  setState('thinking', 'Thinking…'); const t0 = performance.now(); delete $('#said').dataset.via;
   const parts = [{ text: text || 'What am I looking at? Identify it and give the most useful details.' }];
   for (const im of images) parts.push({ inline_data: { mime_type: im.type, data: im.data } });
   const body = { system_instruction: { parts: [{ text: PERSONA + '\n' + context() + '\n' + TEXT_RULES + (st.tr ? '\n' + translateRules() : '') }] },
@@ -463,6 +464,7 @@ export async function ask(text, image, label) {
     hist.push({ role: 'user', parts: [{ text: heard || parts[0].text }] }, { role: 'model', parts: [{ text: reply }] });
     save();
     show(parse(reply), sources);
+    $('#said').dataset.via = `${data.via === 'groq' ? 'Groq' : data.via === 'openrouter' ? 'OpenRouter' : data.via || ''} · ${((performance.now() - t0) / 1000).toFixed(1)} s`;
   } catch (e) { setState('', errText(e)); if (st.wake) setTimeout(wakeListen, 1500); }
 }
 
@@ -537,12 +539,21 @@ const WAKE = /\b(jarvis|jarvi|jervis|jarvees|jarvus|charvis)\b|ஜார்வ�
 let wakeRec = null, wakeLock = null, wakeFails = 0;
 function wakeListen() {
   if (!st.wake || wakeRec || !SR || document.hidden || live?.on || recording() || /thinking|speaking|listening/.test($('#reactor').className)) return;
-  const r = wakeRec = new SR(); r.lang = 'en-IN'; r.continuous = true; r.interimResults = true;
-  let hit = false;
-  r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (WAKE.test(e.results[i][0].transcript)) { hit = true; r.abort(); return; } };
+  // Listens in the user's own language (Google's Tamil listener also hears English words like "Jarvis"), and keeps
+  // listening to the end of the sentence, so "Jarvis, what's the weather" in one breath is asked straight away.
+  const r = wakeRec = new SR(); r.lang = st.lang || 'en-IN'; r.continuous = true; r.interimResults = true;
+  let hit = false, cmd = '';
+  r.onresult = e => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript, m = t.match(WAKE);
+      if (!m) continue;
+      hit = true;
+      if (e.results[i].isFinal) { cmd = t.slice(m.index + m[0].length).replace(/^[\s,.!?।]+/, '').trim(); r.abort(); return; }
+    }
+  };
   r.onerror = e => { if (e.error === 'not-allowed') { st.wake = false; save(); wakeChip(); setState('', 'Microphone blocked — tap Hey Jarvis to try again.'); } else if (e.error !== 'no-speech' && e.error !== 'aborted') wakeFails++; };
   r.onstart = () => { wakeFails = 0; };
-  r.onend = () => { wakeRec = null; if (hit) listen(); else if (st.wake) setTimeout(wakeListen, Math.min(10000, 300 + wakeFails * 2000)); };
+  r.onend = () => { wakeRec = null; if (hit && cmd.split(/\s+/).length >= 2) { beep(660); ask(cmd); } else if (hit) listen(); else if (st.wake) setTimeout(wakeListen, Math.min(10000, 300 + wakeFails * 2000)); };
   try { r.start(); } catch (e) { wakeRec = null; }
 }
 async function keepAwake() { NATIVE?.keepScreenOn(!!st.wake); try { if (st.wake && !document.hidden) wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {} }

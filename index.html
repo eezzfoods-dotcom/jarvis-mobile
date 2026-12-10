@@ -58,6 +58,7 @@ header button .ico{width:20px;height:20px;color:var(--cy)}
 #roL{left:max(2vw,calc(50% - 280px))}#roR{right:max(2vw,calc(50% - 280px))}
 @media(max-width:520px){.readout{display:none}}
 #status{text-align:center;color:var(--cy);font:600 17px Rajdhani,sans-serif;letter-spacing:.12em;text-transform:uppercase;margin:4px 16px 0;min-height:26px;text-shadow:0 0 10px #4ff0ff66}
+#said[data-via]::after{content:'  ·  ' attr(data-via);color:var(--dim);font-size:.8em}
 #said{text-align:center;color:var(--dim);margin:2px 16px;min-height:24px}
 #reply{max-width:640px;margin:8px auto;padding:0 18px;font-size:18px;text-align:center;text-wrap:balance}
 

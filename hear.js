@@ -37,13 +37,16 @@ export function voiceGate(near = true) {
     peak = Math.max(rms, peak * .998);   // the loudest recent speaker; halves in about 3 s
     // Once someone close has spoken, sound under a third of their level (the TV, the next table) stops counting.
     const voice = rms > Math.max(near ? .02 : .012, floor * (near ? 4 : 2.5), near ? peak * .3 : 0);
+    // Someone already talking keeps counting as talking at a much lower level: the ends of sentences are quiet.
+    // (still above an eighth of their loudest, so the TV carrying on afterwards does not keep the recording open).
+    const still = rms > Math.max(.008, floor * 1.5, near ? peak * .12 : 0);
     floor = rms < floor ? floor * .7 + rms * .3 : voice ? floor : floor * .995 + rms * .005;   // drops fast, rises slowly
-    return { rms, voice };
+    return { rms, voice, still };
   };
 }
 
 // Resolves { type:'audio/wav', data } with just the speech (plus a little either side), or null if nobody spoke near the phone.
-export async function record({ onLevel, near = true, quiet = 900, max = 20000, wait = 7000 } = {}) {
+export async function record({ onLevel, near = true, quiet = 1200, max = 20000, wait = 7000 } = {}) {
   const stream = await navigator.mediaDevices.getUserMedia(MIC);
   const ctx = new AudioContext({ sampleRate: RATE });
   await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
@@ -59,9 +62,9 @@ export async function record({ onLevel, near = true, quiet = 900, max = 20000, w
     stopNow = finish;
     node.port.onmessage = e => {
       const c = e.data; chunks.push(c);
-      const { rms, voice } = gate(c), now = performance.now(), spoke = first >= 0;
+      const { rms, voice, still } = gate(c), now = performance.now(), spoke = first >= 0;
       onLevel?.(Math.min(.6, rms * 6));
-      if (voice) { if (!spoke) first = chunks.length - 1; last = chunks.length - 1; lastVoice = now; }
+      if (spoke ? still : voice) { if (!spoke) first = chunks.length - 1; last = chunks.length - 1; lastVoice = now; }
       if ((spoke && now - lastVoice > quiet) || now - t0 > max || (!spoke && now - t0 > wait)) finish();
     };
   });
