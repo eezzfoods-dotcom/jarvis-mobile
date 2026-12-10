@@ -301,7 +301,7 @@ $('#sheet form').onsubmit = e => { e.preventDefault(); st.key = $('#key').value.
 $('#forget').onclick = () => { hist = []; save(); $('#cards').innerHTML = ''; $('#reply').textContent = 'Conversation forgotten.'; };
 
 if (!st.key) setState('', 'Tap ⚙ to add your Gemini key');
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 window.__jm = { parse, actionLink };   // for the self-check
 }
 </script>
