@@ -106,7 +106,8 @@ small{color:var(--dim)}
 <script>
 {
 const $ = s => document.querySelector(s);
-const MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
+// Same order as the PC Jarvis (core/gemini.py): fastest healthy ones first; 2.5 models are closed to new keys.
+const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.6-flash', 'gemini-flash-latest'];
 const SYSTEM = `You are JARVIS, a witty, concise British butler-AI on the user's Android phone. Call the user "sir" or "ma'am" sparingly.
 Reply format, strictly:
 1) First, one or two short sentences to be spoken aloud.
@@ -214,16 +215,18 @@ const setState = (s, msg) => { $('#reactor').className = s; $('#status').textCon
 async function gemini(parts, search) {
   const body = { system_instruction: { parts: [{ text: SYSTEM }] }, contents: [...hist, { role: 'user', parts }] };
   if (search) body.tools = [{ google_search: {} }];
-  let last;
+  let last, busy = false;
   for (const m of MODELS) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.key }, body: JSON.stringify(body) });
     if (r.ok) return r.json();
-    last = r;
-    if (![404, 429, 500, 503].includes(r.status)) break;   // missing or busy model → try the next one
+    last = { status: r.status, msg: (await r.json().catch(() => ({}))).error?.message || 'HTTP ' + r.status };
+    if (r.status === 401 || r.status === 403 || /api key/i.test(last.msg)) { busy = false; break; }  // the key is refused: no model will help
+    if ([429, 500, 503, 504].includes(r.status)) busy = true;
+    // anything else (busy, retired, unsupported) → try the next model
   }
-  const err = new Error((await last.json().catch(() => ({}))).error?.message || 'HTTP ' + last.status);
-  err.status = last.status; throw err;
+  const err = new Error(last.msg);
+  err.status = busy ? 503 : last.status; throw err;
 }
 
 async function ask(text, image) {
@@ -235,7 +238,7 @@ async function ask(text, image) {
   try {
     let data;
     try { data = await gemini(parts, true); }
-    catch (e) { if (e.status === 429 || e.status === 400) data = await gemini(parts, false); else throw e; }  // search quota/limits → answer without it
+    catch (e) { if ([400, 429, 503].includes(e.status)) data = await gemini(parts, false); else throw e; }  // search quota/limits → answer without it
     const cand = data.candidates?.[0];
     const reply = (cand?.content?.parts || []).map(p => p.text || '').join('').trim() || 'I have nothing on that, I am afraid.';
     const sources = (cand?.groundingMetadata?.groundingChunks || []).map(c => c.web).filter(w => w && /^https?:/.test(w.uri)).slice(0, 5);
