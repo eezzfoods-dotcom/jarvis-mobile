@@ -106,11 +106,11 @@ a{color:var(--cy)}
 .tapme{cursor:pointer}
 
 /* command grid */
-#cmds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:1100px;margin:12px auto 0;padding:0 14px}
-@media(min-width:760px){#cmds{grid-template-columns:repeat(8,minmax(0,1fr))}}
-#cmds button{display:grid;place-items:center;gap:4px;padding:12px 4px;min-height:84px;border-radius:14px;background:linear-gradient(180deg,#07202f,#030e17);border-color:#0f3a4d;font:600 13px Rajdhani,sans-serif;letter-spacing:.06em;color:var(--ink)}
-#cmds button .ico{width:28px;height:28px;color:var(--cy);filter:drop-shadow(0 0 6px #4ff0ff88)}
-#cmds button[aria-pressed=true]{border-color:var(--amb);box-shadow:0 0 18px #ffb34755}#cmds button[aria-pressed=true] .ico{color:var(--amb)}
+.cmdgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:1100px;margin:12px auto 0;padding:0 14px}
+@media(min-width:760px){.cmdgrid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+.cmdgrid button{display:grid;place-items:center;gap:4px;padding:12px 4px;min-height:84px;border-radius:14px;background:linear-gradient(180deg,#07202f,#030e17);border-color:#0f3a4d;font:600 13px Rajdhani,sans-serif;letter-spacing:.06em;color:var(--ink)}
+.cmdgrid button .ico{width:28px;height:28px;color:var(--cy);filter:drop-shadow(0 0 6px #4ff0ff88)}
+.cmdgrid button[aria-pressed=true]{border-color:var(--amb);box-shadow:0 0 18px #ffb34755}.cmdgrid button[aria-pressed=true] .ico{color:var(--amb)}
 .sect{max-width:1100px;margin:20px auto 0;padding:0 18px;display:flex;align-items:center;gap:10px}
 .sect::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
 
@@ -120,7 +120,17 @@ a{color:var(--cy)}
 #fullBody{transform-origin:50% 0}
 #full h2{font-size:30px;color:var(--cy);margin:8px 0 12px;line-height:1.05}
 #full .fig{height:min(60vh,420px)}
-#full .x{position:sticky;top:0;float:right;z-index:1}
+#full .fbar{position:sticky;top:0;float:right;z-index:1;display:flex;gap:8px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{color:var(--cy);font:700 13px Rajdhani,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+textarea{width:100%;font:16px/1.5 Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;min-height:110px}
+.ov{position:fixed;inset:0;z-index:14;background:var(--bg);display:none;flex-direction:column}.ov.on{display:flex}
+.ovh{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;border-bottom:1px solid var(--line)}.ovh h2{margin:0 auto 0 0;color:var(--cy)}
+.ovb{flex:1;overflow:auto;padding:14px 14px calc(20px + env(safe-area-inset-bottom))}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}.thumbs button{padding:0;overflow:hidden;aspect-ratio:1;border-radius:10px}.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.card img{max-width:100%;border-radius:10px;display:block;margin:6px 0}
+.opts{display:grid;gap:8px;margin-top:8px}.opts button{text-align:left;padding:10px 14px}.opts .right{border-color:#8dff8a;color:#8dff8a}.opts .wrong{border-color:var(--red);color:var(--red)}
+.bars{display:grid;gap:6px;margin-top:8px}.bars div{display:grid;grid-template-columns:7em 1fr auto;gap:8px;align-items:center;font-size:14px}.bars i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--cy),#9ff8ff)}
+.up{color:#8dff8a}.down{color:var(--red)}.alert{color:var(--amb);font-weight:600}
 @keyframes rise{from{transform:scale(.92);opacity:0}}
 #chips{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));display:flex;gap:8px;padding:8px 12px;overflow-x:auto;z-index:5;scrollbar-width:none;background:linear-gradient(transparent,#01070dd9 40%)}
 #chips button{flex:none;border-radius:22px;background:#04121de6;display:inline-flex;gap:6px;align-items:center;font:600 15px Rajdhani,sans-serif;letter-spacing:.06em}
@@ -189,6 +199,16 @@ small{color:var(--dim)}
   <symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
   <symbol id="i-bat" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/></symbol>
   <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 20h.01"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1.3"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v5"/></symbol>
+  <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20a6 6 0 0 1 12 0M14 20a4.5 4.5 0 0 1 8 0"/></symbol>
+  <symbol id="i-photos" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/><path d="M12 2v20"/></symbol>
+  <symbol id="i-cap" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5M22 9v6"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
 </svg>
 
 <div id="boot" aria-hidden="true"><div><pre id="bootTxt"></pre><div class="bar2"><i></i></div></div></div>
@@ -243,10 +263,12 @@ small{color:var(--dim)}
     <div class="sub" id="cmpTxt" style="text-align:center">Tap to start</div></div>
 </section>
 
+<div class="sect lab">Business &amp; tools</div>
+<section id="cmds2" class="cmdgrid" aria-label="Business and tools"></section>
 <div class="sect lab">Commands</div>
-<section id="cmds" aria-label="Quick commands"></section>
+<section id="cmds" class="cmdgrid" aria-label="Quick commands"></section>
 
-<div id="full" role="dialog" aria-modal="true"><button class="x" aria-label="Close">✕</button><div id="fullBody"></div></div>
+<div id="full" role="dialog" aria-modal="true"><div class="fbar"><button id="copyFull">Copy</button><button class="x" aria-label="Close">✕</button></div><div id="fullBody"></div></div>
 <div id="toast" role="status"></div>
 
 <nav id="chips" aria-label="Modes">
@@ -307,5 +329,11 @@ small{color:var(--dim)}
 
 <script type="module" src="app.js"></script>
 <script type="module" src="home.js"></script>
+<script type="module" src="biz.js"></script>
+<script type="module" src="watch.js"></script>
+<script type="module" src="meet.js"></script>
+<script type="module" src="interp.js"></script>
+<script type="module" src="vault.js"></script>
+<script type="module" src="play.js"></script>
 </body>
 </html>

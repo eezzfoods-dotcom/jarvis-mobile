@@ -157,6 +157,13 @@ const CMDS = [
 ];
 $('#cmds').innerHTML = CMDS.map(([ic, label], i) => `<button data-i="${i}"${ic === 'torch' ? ' aria-pressed="false"' : ''}><svg class="ico"><use href="#i-${ic}"/></svg>${esc(label)}</button>`).join('');
 $('#cmds').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { blip(); CMDS[+b.dataset.i][2](b); } });
+// Feature modules add their own buttons to the "Business & tools" grid.
+export function addCmd(icon, label, fn) {
+  const b = document.createElement('button');
+  b.innerHTML = `<svg class="ico"><use href="#i-${icon}"/></svg>${esc(label)}`;
+  b.onclick = () => { blip(); fn(b); };
+  $('#cmds2').append(b);
+}
 
 // ── a soft UI blip ──────────────────────────────────────────────────────────
 let actx;

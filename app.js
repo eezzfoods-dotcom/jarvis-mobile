@@ -25,10 +25,21 @@ st.lang ||= LANGS[navigator.language] ? navigator.language : 'en-IN';
 st.to ||= 'hi-IN';
 const LIVE_VOICES = ['Charon', 'Puck', 'Kore', 'Fenrir', 'Aoede', 'Leda', 'Orus', 'Zephyr'];
 
+// Feature modules plug in here: extra context for Gemini, extra reply lines, photo options.
+export const ext = { context: [], rules: [], lines: {}, photo: [] };
+
 // ── text ────────────────────────────────────────────────────────────────────
+const inline = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 export function md(s) {
-  const out = []; let list = false;
+  const out = []; let list = false, table = null;
+  const flush = () => { if (table) { out.push('<div class="scroll"><table>' + table.map((r, i) => '<tr>' + r.map(c => i ? `<td>${inline(c)}</td>` : `<th>${inline(c)}</th>`).join('') + '</tr>').join('') + '</table></div>'); table = null; } };
   for (const raw of String(s).split('\n')) {
+    if (/^\s*\|.*\|\s*$/.test(raw)) {
+      if (list) { out.push('</ul>'); list = false; }
+      if (!/^\s*\|[\s:|-]+\|\s*$/.test(raw)) (table ||= []).push(raw.trim().slice(1, -1).split('|').map(c => c.trim()));
+      continue;
+    }
+    flush();
     const l = esc(raw.trim()).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
       .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
     const li = /^[-*] /.test(l);
@@ -36,6 +47,7 @@ export function md(s) {
     if (li) out.push('<li>' + l.slice(2) + '</li>'); else if (l) out.push('<p>' + l + '</p>');
   }
   if (list) out.push('</ul>');
+  flush();
   return out.join('');
 }
 const pad = n => String(n).padStart(2, '0');
@@ -60,9 +72,9 @@ The user speaks ${LANGS[st.lang] || st.lang}; reply in the language they use.
 What you know about the user (use it naturally, do not recite it unasked):
 ${facts}
 The user's pending reminders:
-${pending}`;
+${pending}` + ext.context.map(f => { try { return f(); } catch (e) { return ''; } }).filter(Boolean).map(t => '\n' + t).join('');
 }
-const TEXT_RULES = `Reply format, strictly:
+export const TEXT_RULES = `Reply format, strictly:
 1) First, one or two short sentences to be spoken aloud.
 2) Then, only if useful, detail panels. Each starts with a line "## Title" followed by short paragraphs or "- " bullets.
 3) Special lines, each on its own line, only when needed:
@@ -74,14 +86,29 @@ const TEXT_RULES = `Reply format, strictly:
    FORGET: <words of a remembered fact> - when asked to forget something.
    REMIND {"text":"...","at":"YYYY-MM-DDTHH:MM"} - a reminder, in the user's local time.
    CHART {"title":"...","type":"line" or "bar","labels":["..."],"series":[{"name":"...","values":[numbers]}]} - for numbers over time or comparisons. Use real figures from search; never invent data.
-Use Google Search for anything current (news, weather, prices, scores).`;
+Use Google Search for anything current (news, weather, prices, scores).
+Tables: use markdown pipe tables inside a panel when comparing things.`;
 const translateRules = () => `TRANSLATOR MODE IS ON. Do not answer or discuss what is said: translate it.
 If the words are in ${LANGS[st.to]}, translate them into ${LANGS[st.lang]}; otherwise translate them into ${LANGS[st.to]}.
 Reply: a first line "LANG <BCP-47 code of the translation, e.g. hi-IN>", then the translation alone (it is spoken), then "## Pronunciation" with a simple romanised reading if the script is not Latin.`;
 
+// A full-screen panel for a feature (expenses, meeting notes, interpreter, photos).
+export function overlay(id, title) {
+  const el = document.createElement('div'); el.className = 'ov'; el.id = id;
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title);
+  el.innerHTML = `<div class="ovh"><h2 class="hud">${esc(title)}</h2><button data-close aria-label="Close">✕</button></div><div class="ovb"></div>`;
+  document.body.append(el);
+  const o = { el, body: el.querySelector('.ovb'), open() { el.classList.add('on'); o.onopen?.(); }, close() { el.classList.remove('on'); o.onclose?.(); } };
+  el.querySelector('[data-close]').onclick = () => o.close();
+  return o;
+}
+export const store = { get: (k, d) => load(k, d), set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast('Phone storage is full'); return false; } } };
+export const today = () => localIso(new Date()).slice(0, 10);
+export const money = (n, cur) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur || st.cur || 'INR', maximumFractionDigits: 0 }).format(n); } catch (e) { return (cur || '') + ' ' + Math.round(n); } };
+
 // ── reply → parts ───────────────────────────────────────────────────────────
 export function parse(text) {
-  const out = { actions: [], remember: [], forget: [], remind: [], charts: [], lang: '' };
+  const out = { actions: [], remember: [], forget: [], remind: [], charts: [], ext: [], lang: '' };
   const keep = [];
   for (const line of String(text).split('\n')) {
     let m;
@@ -91,6 +118,9 @@ export function parse(text) {
       out[m[1] === 'REMEMBER' ? 'remember' : 'forget'].push(m[2].trim());
     } else if ((m = line.match(/^\s*LANG\s+([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,4})?)\s*$/))) {
       out.lang = m[1];
+    } else if ((m = line.match(/^\s*([A-Z][A-Z_]{2,})\s*:?\s*(.+?)\s*$/)) && ext.lines[m[1]]) {
+      let v = m[2]; try { v = JSON.parse(v); } catch (e) {}
+      out.ext.push([m[1], v]);
     } else keep.push(line);
   }
   const [speech, ...rest] = keep.join('\n').split(/^##\s+/m);
@@ -107,7 +137,8 @@ export function actionLink(a) {
   switch (a.type) {
     case 'call': return num && { label: 'Call ' + num, url: 'tel:' + num };
     case 'sms': return num && { label: 'Text ' + num, url: `sms:${num}?body=${txt}` };
-    case 'whatsapp': return num && { label: 'WhatsApp ' + num, url: `https://wa.me/${num.replace(/\D/g, '')}?text=${txt}` };
+    case 'whatsapp': return num ? { label: 'WhatsApp ' + num, url: `https://wa.me/${num.replace(/\D/g, '')}?text=${txt}` }
+      : a.text && { label: 'Send on WhatsApp', url: `https://wa.me/?text=${txt}` };
     case 'maps': return { label: 'Show on map', url: 'https://www.google.com/maps/search/?api=1&query=' + enc(a.query || '') };
     case 'navigate': return { label: 'Navigate', url: 'https://www.google.com/maps/dir/?api=1&destination=' + enc(a.to || '') };
     case 'youtube': return { label: 'Open YouTube', url: 'https://www.youtube.com/results?search_query=' + enc(a.query || '') };
@@ -123,7 +154,7 @@ export function actionLink(a) {
 const linkBtn = l => `<a class="go" role="button" href="${esc(l.url)}"${/^https?:/.test(l.url) ? ' target="_blank" rel="noopener"' : ''}>${esc(l.label)}</a>`;
 
 // ── panels: tap to pull one up full screen, fling sideways to throw it away ──
-function card(cls, html, open = true) {
+export function card(cls, html, open = true) {
   const el = document.createElement('div');
   el.className = 'card ' + cls; el.innerHTML = html;
   if (open) { el.tabIndex = 0; el.setAttribute('role', 'button'); }
@@ -167,6 +198,7 @@ function openFull(el) {
 }
 const closeFull = () => $('#full').classList.remove('on');
 $('#full .x').onclick = closeFull;
+$('#copyFull').onclick = async () => { try { await navigator.clipboard.writeText($('#fullBody').innerText); toast('Copied'); } catch (e) { toast('Copy failed'); } };
 {
   const pts = new Map(); let d0 = 0, z0 = 1, y0 = null;
   const full = $('#full');
@@ -189,7 +221,7 @@ export function cleanChart(c) {
   if (!labels.length || !series.length) return null;
   return { title: String(c.title || 'Chart'), type: c.type === 'bar' ? 'bar' : 'line', labels, series };
 }
-function chartFig(c) {
+export function chartFig(c) {
   const fig = document.createElement('div'); fig.className = 'fig';
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); fig.append(svg);
   const draw = () => {
@@ -312,14 +344,16 @@ export const errText = e => /key/i.test(e.message) ? 'That API key was refused. 
   : e.status === 503 ? 'Google\'s servers are busy right now. Try again in a minute.' : 'Error: ' + e.message;
 
 export async function ask(text, image, label) {
+  const images = (Array.isArray(image) ? image : [image]).filter(Boolean);
   if (!st.key) { openSettings(); setState('', 'Add your Gemini key first'); return; }
-  if (live?.on && !image) { live.sendText(text); return; }
+  if (live?.on && !images.length) { live.sendText(text); return; }
   $('#said').textContent = label || (text ? '“' + text + '”' : '');
   setState('thinking', 'Thinking…');
   const parts = [{ text: text || 'What am I looking at? Identify it and give the most useful details.' }];
-  if (image) parts.push({ inline_data: { mime_type: image.type, data: image.data } });
+  for (const im of images) parts.push({ inline_data: { mime_type: im.type, data: im.data } });
   const body = { system_instruction: { parts: [{ text: PERSONA + '\n' + context() + '\n' + TEXT_RULES + (st.tr ? '\n' + translateRules() : '') }] },
     contents: [...hist, { role: 'user', parts }] };
+  body.system_instruction.parts[0].text += ext.rules.map(r => '\n' + r).join('');
   try {
     let data;
     try { data = await generate({ ...body, tools: [{ google_search: {} }] }); }
@@ -333,6 +367,12 @@ export async function ask(text, image, label) {
   } catch (e) { setState('', errText(e)); }
 }
 
+// Show a reply that did not come from ask() (e.g. meeting notes), and keep it for follow-up questions.
+export function present(reply, label) {
+  hist.push({ role: 'user', parts: [{ text: label }] }, { role: 'model', parts: [{ text: reply }] }); save();
+  $('#said').textContent = label; show(parse(reply), []);
+}
+
 function show(p, sources) {
   $('#reply').textContent = p.speech;
   $('#cards').innerHTML = '';
@@ -341,6 +381,7 @@ function show(p, sources) {
   for (const r of p.remind) { const res = tools.remind(r); if (!res.startsWith('reminder set')) toast('⏰ ' + res); }
   for (const c of p.cards) tools.panel(c.title, c.body);
   for (const c of p.charts) tools.chart(c);
+  for (const [tag, v] of p.ext) { try { ext.lines[tag](v); } catch (e) { console.warn(tag, e); } }
   if (sources.length) addCard(card('', `<h2>Sources</h2>${md(sources.map(s => `- [${s.title}](${s.uri})`).join('\n'))}`));
   batch = false;
   for (const f of p.remember) tools.remember(f);
@@ -392,8 +433,15 @@ export async function shrink(src, max = 1280) {
 }
 export function photoChoices(image) {
   const typed = $('#txt').value.trim();
-  if (typed) { $('#txt').value = ''; ask(typed, image); return; }
-  pending = image; $('#photo').classList.add('on');
+  if (typed && !ext.photo.length) { $('#txt').value = ''; ask(typed, image); return; }
+  pending = image;
+  const box = $('#photo > div'), cancel = box.querySelector('[data-close]');
+  box.querySelectorAll('[data-x]').forEach(b => b.remove());
+  if (typed) { const b = Object.assign(document.createElement('button'), { className: 'go', textContent: 'Ask: ' + typed.slice(0, 40) }); b.dataset.x = 1;
+    b.onclick = () => { $('#photo').classList.remove('on'); $('#txt').value = ''; ask(typed, image); }; box.insertBefore(b, box.children[1]); }
+  for (const o of ext.photo) { const b = Object.assign(document.createElement('button'), { className: 'go', textContent: o.label }); b.dataset.x = 1;
+    b.onclick = () => { $('#photo').classList.remove('on'); o.run(image); }; box.insertBefore(b, cancel); }
+  $('#photo').classList.add('on');
 }
 $('#photo').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { $('#photo').classList.remove('on'); ask(b.dataset.p, pending, b.textContent.trim()); });
 $('#cam').onclick = () => $('#camIn').click();
@@ -470,4 +518,4 @@ if (!st.key) setState('', 'Tap ⚙ to add your Gemini key');
 checkReminders(true);
 setInterval(checkReminders, 15e3);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
-window.__jm = { parse, actionLink, cleanChart, tools, mem, rems };   // for the self-check
+window.__jm = { parse, actionLink, cleanChart, tools, mem, rems, photoChoices };   // for the self-check
