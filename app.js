@@ -84,6 +84,7 @@ export const TEXT_RULES = `Reply format, strictly:
      {"type":"spotify","query":"song, artist or playlist"} - use for any request to play music.
      {"type":"web","url":"https://..."} {"type":"alarm","hour":7,"minute":30} {"type":"timer","seconds":300} {"type":"pc"}
      For call/sms/whatsapp leave "number" empty if unknown; the user will pick a contact.
+     The phone shows a button for every ACTION and cannot press it by itself: say "tap the button to …", never claim it is already done.
    REMEMBER: <one short fact> - only when the user tells you something about themselves worth keeping, or asks you to remember/note something.
    FORGET: <words of a remembered fact> - when asked to forget something.
    REMIND {"text":"...","at":"YYYY-MM-DDTHH:MM"} - a reminder, in the user's local time.
@@ -143,7 +144,8 @@ export function actionLink(a) {
       : a.text && { label: 'Send on WhatsApp', url: `https://wa.me/?text=${txt}` };
     case 'maps': return { label: 'Show on map', url: 'https://www.google.com/maps/search/?api=1&query=' + enc(a.query || '') };
     case 'navigate': return { label: 'Navigate', url: 'https://www.google.com/maps/dir/?api=1&destination=' + enc(a.to || '') };
-    case 'spotify': return { label: '▶ Play on Spotify', url: 'https://open.spotify.com/search/' + enc(a.query || '') };
+    // Android app link: opens the Spotify app itself; the web player is only the fallback when Spotify is not installed.
+    case 'spotify': return { label: '▶ Play on Spotify', url: `intent:search:${enc(a.query || '')}#Intent;scheme=spotify;package=com.spotify.music;S.browser_fallback_url=${enc('https://open.spotify.com/search/' + enc(a.query || ''))};end` };
     case 'youtube': return { label: 'Open YouTube', url: 'https://www.youtube.com/results?search_query=' + enc(a.query || '') };
     case 'web': return /^https?:\/\//i.test(a.url || '') && { label: 'Open link', url: a.url };
     case 'alarm': { const h = int(a.hour, 0, 23), m = int(a.minute, 0, 59);
@@ -288,7 +290,7 @@ export const tools = {
 function actionCard(a) {
   const link = actionLink(a);
   const needsContact = ['call', 'sms', 'whatsapp'].includes(a.type) && !link;
-  const el = card('act', '<h2>Ready when you are</h2>' + (link ? linkBtn(link) : needsContact ? '<p>Who should I contact?</p>' : `<p>I can't do "${esc(a.type)}" from here.</p>`), false);
+  const el = card('act', '<h2>Tap to confirm</h2>' + (link ? linkBtn(link) : needsContact ? '<p>Who should I contact?</p>' : `<p>I can't do "${esc(a.type)}" from here.</p>`), false);
   if (needsContact) {
     const b = document.createElement('button'); b.className = 'go'; b.textContent = 'Pick contact';
     b.onclick = async () => {
