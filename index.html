@@ -14,59 +14,85 @@
    IDEA: an arc-reactor HUD — the reactor is the button you talk to.
    PICTURE: the animated reactor, centre of the first screen.
    COLOUR and TYPE: reactor cyan #5ff3ff on deep space #02070d, amber #ffb347 for actions; Rajdhani + Inter.
-   LAYOUT: one column — reactor, what was said, reply, info panels, dock pinned at the bottom. */
-:root{--bg:#02070d;--panel:#071521;--line:#12384a;--ink:#d8f6ff;--dim:#7fa9b8;--cy:#5ff3ff;--amb:#ffb347;color-scheme:dark}
+   LAYOUT: one column — reactor, what was said, reply, panels; chips and dock pinned at the bottom. */
+:root{--bg:#02070d;--panel:#071521;--line:#12384a;--ink:#d8f6ff;--dim:#7fa9b8;--cy:#5ff3ff;--amb:#ffb347;--lvl:0;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:radial-gradient(ellipse at 50% 20%,#06233a 0,var(--bg) 60%);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;
-  padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(96px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+body{margin:0;background:radial-gradient(ellipse at 50% 20%,#06233a 0,var(--bg) 60%) fixed;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(150px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
 h1,h2,.hud{font-family:Rajdhani,system-ui,sans-serif;letter-spacing:.04em}
-header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px}
-header h1{margin:0;font-size:22px;color:var(--cy)}
+header{display:flex;gap:8px;align-items:center;padding:12px 16px}
+header h1{margin:0 auto 0 0;font-size:22px;color:var(--cy)}
 button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
-#reactor{display:block;margin:4px auto 0;width:min(62vw,260px);aspect-ratio:1;background:none;border:0;border-radius:50%;padding:0}
+button:focus-visible,input:focus-visible,select:focus-visible,.card:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+#reactor{display:block;margin:4px auto 0;width:min(56vw,240px);aspect-ratio:1;background:none;border:0;border-radius:50%;padding:0}
 #reactor svg{width:100%;height:100%;overflow:visible}
 .ring{transform-origin:50% 50%;animation:spin 18s linear infinite}
 .ring.r2{animation-duration:9s;animation-direction:reverse}
-.core{transition:r .3s}
+.core{transform-origin:50% 50%;transform:scale(calc(1 + var(--lvl)));transition:transform .08s}
 .listening .core{fill:#fff}.listening .ring{animation-duration:3s}
 .thinking .ring{animation-duration:1.4s}
 .speaking .glow{animation:pulse .6s ease-in-out infinite alternate}
+.live .ring{stroke:#ffb347}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes pulse{from{opacity:.35}to{opacity:.9}}
 @media(prefers-reduced-motion:reduce){.ring,.glow{animation:none!important}}
 #status{text-align:center;color:var(--cy);font-size:18px;margin:8px 16px 0;min-height:27px}
 #said{text-align:center;color:var(--dim);margin:2px 16px;min-height:24px}
 #reply{max-width:640px;margin:10px auto;padding:0 18px;font-size:18px;text-align:center;text-wrap:balance}
-#cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));max-width:1000px;margin:12px auto;padding:0 14px}
-.card{background:linear-gradient(160deg,#0a2131,var(--panel));border:1px solid var(--line);border-radius:16px;padding:14px 16px;text-align:left;cursor:pointer;max-height:220px;overflow:hidden;position:relative}
-.card::after{content:"";position:absolute;inset:auto 0 0;height:40px;background:linear-gradient(transparent,var(--panel))}
+#cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));max-width:1000px;margin:12px auto;padding:0 14px}
+.card{background:linear-gradient(160deg,#0a2131,var(--panel));border:1px solid var(--line);border-radius:16px;padding:14px 16px;text-align:left;cursor:pointer;max-height:240px;overflow:hidden;position:relative;touch-action:pan-y;user-select:none;transition:transform .25s,opacity .25s}
+.card.drag{transition:none}
+.card::after{content:"";position:absolute;inset:auto 0 0;height:40px;background:linear-gradient(transparent,var(--panel));pointer-events:none}
 .card h2{margin:0 0 6px;font-size:20px;color:var(--cy)}
-.card.act{border-color:var(--amb);cursor:default;max-height:none}.card.act::after{display:none}
-.card.act h2{color:var(--amb)}
+.card.act,.card.chart{max-height:none}.card.act::after,.card.chart::after{display:none}
+.card.act{border-color:var(--amb);cursor:default}.card.act h2{color:var(--amb)}
 .card ul{padding-left:18px;margin:6px 0}.card p{margin:6px 0}
 a{color:var(--cy)}
-.go{background:var(--amb);color:#1a0d00;border:0;font-weight:600;margin:6px 8px 0 0}
-#full{position:fixed;inset:0;background:#02070df2;z-index:9;overflow:auto;padding:calc(20px + env(safe-area-inset-top)) 20px 40px;display:none;animation:rise .25s ease-out}
+.go{background:var(--amb);color:#1a0d00;border:0;font-weight:600;margin:6px 8px 0 0;display:inline-flex;align-items:center;padding:0 16px;min-height:44px;border-radius:14px;text-decoration:none}
+.fig{position:relative;height:200px;margin-top:6px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--dim)}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+#full{position:fixed;inset:0;background:#02070df5;z-index:9;overflow:auto;padding:calc(20px + env(safe-area-inset-top)) 20px 40px;display:none;animation:rise .25s ease-out;touch-action:pan-x pan-y}
 #full.on{display:block}
+#fullBody{transform-origin:50% 0}
 #full h2{font-size:30px;color:var(--cy);margin:8px 0 12px;line-height:1.05}
-#full .x{position:sticky;top:0;float:right}
+#full .fig{height:min(60vh,420px)}
+#full .x{position:sticky;top:0;float:right;z-index:1}
 @keyframes rise{from{transform:scale(.92);opacity:0}}
+#chips{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));display:flex;gap:8px;padding:8px 12px;overflow-x:auto;z-index:5;scrollbar-width:none}
+#chips button{flex:none;border-radius:22px;background:#06131ee6}
+#chips button[aria-pressed=true]{border-color:var(--cy);color:var(--cy)}
 #dock{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#02070de6;border-top:1px solid var(--line);z-index:5}
 #dock input{flex:1;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:0 12px;min-height:44px}
 #hf[aria-pressed=true]{border-color:var(--cy);color:var(--cy)}
-#sheet{position:fixed;inset:0;background:#000a;z-index:10;display:none;align-items:end;justify-content:center}
-#sheet.on{display:flex}
-#sheet form{background:var(--panel);border:1px solid var(--line);border-radius:18px 18px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));width:min(560px,100%);display:grid;gap:10px}
-#sheet label{color:var(--dim);font-size:14px}
-#sheet input,#sheet select{width:100%;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;min-height:44px}
+.sheet{position:fixed;inset:0;background:#000a;z-index:10;display:none;align-items:end;justify-content:center}
+.sheet.on{display:flex}
+.sheet>div,.sheet>form{background:var(--panel);border:1px solid var(--line);border-radius:18px 18px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));width:min(560px,100%);display:grid;gap:10px;max-height:88vh;overflow:auto}
+.sheet h2{margin:0;color:var(--cy)}
+.sheet label{color:var(--dim);font-size:14px}
+.sheet input,.sheet select{width:100%;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;min-height:44px}
+.list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.list li{display:flex;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px 4px 4px 12px}
+.list li span{flex:1}.list li small{color:var(--dim);white-space:nowrap}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 small{color:var(--dim)}
+#toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);background:#0a2131;border:1px solid var(--cy);color:var(--ink);border-radius:14px;padding:10px 16px;z-index:20;max-width:90vw;display:none}
+#toast.on{display:block;animation:rise .2s}
+#scan{position:fixed;inset:0;background:#000;z-index:15;display:none}
+#scan.on{display:block}
+#scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#scan svg{position:absolute;inset:0;width:100%;height:100%}
+#scan .bar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;padding:12px 12px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#000c)}
+#scan .top{position:absolute;left:0;right:0;top:0;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;background:linear-gradient(#000c,transparent);color:var(--cy)}
+#scan .tag{cursor:pointer}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S.</h1><button id="gear" aria-label="Settings">⚙</button></header>
+<header>
+  <h1>J.A.R.V.I.S.</h1>
+  <button id="memBtn" aria-label="Memory and reminders">🧠</button>
+  <button id="gear" aria-label="Settings">⚙</button>
+</header>
 
 <button id="reactor" aria-label="Tap to talk">
   <svg viewBox="0 0 200 200" aria-hidden="true">
@@ -84,229 +110,64 @@ small{color:var(--dim)}
 <div id="cards"></div>
 
 <div id="full" role="dialog" aria-modal="true"><button class="x" aria-label="Close">✕</button><div id="fullBody"></div></div>
+<div id="toast" role="status"></div>
 
+<nav id="chips" aria-label="Modes">
+  <button data-c="live" aria-pressed="false">🎙 Live</button>
+  <button data-c="scan">🎯 Scan</button>
+  <button data-c="brief">☀ Briefing</button>
+  <button data-c="doc">📄 Document</button>
+  <button data-c="tr" aria-pressed="false">🌐 Translate</button>
+  <button data-c="swap" hidden></button>
+</nav>
 <div id="dock">
-  <button id="cam" aria-label="Show Jarvis something with the camera">📷</button>
+  <button id="cam" aria-label="Show Jarvis a photo">📷</button>
   <input id="txt" placeholder="Type a command…" autocomplete="off" enterkeyhint="send">
   <button id="hf" aria-pressed="false" title="Hands-free: keep listening after each reply">∞</button>
   <input id="camIn" type="file" accept="image/*" capture="environment" hidden>
 </div>
 
-<div id="sheet"><form>
-  <h2 class="hud" style="margin:0;color:var(--cy)">Settings</h2>
+<div class="sheet" id="photo"><div>
+  <h2 class="hud">What should I do with this photo?</h2>
+  <button class="go" data-p="What is this? Identify it and give the most useful details.">🔍 What is this?</button>
+  <button class="go" data-p="Read this document. Speak a two-sentence summary, then panels: '## Summary' and '## Full text' (transcribed).">📄 Read &amp; summarise</button>
+  <button class="go" data-p="Pull out every amount, date, deadline, name, phone number and address in this picture. Panels: '## Amounts', '## Dates & deadlines', '## People & contacts'. Offer a REMIND line for any deadline.">💰 Amounts, dates &amp; names</button>
+  <button class="go" data-p="Translate all the text in this picture into my language. Panel '## Translation'.">🌐 Translate the text</button>
+  <button type="button" data-close>Cancel</button>
+</div></div>
+
+<div class="sheet" id="mem"><div>
+  <h2 class="hud">Memory</h2>
+  <small>What Jarvis knows about you. Say “remember…” or add it here.</small>
+  <ul class="list" id="facts"></ul>
+  <div class="row"><input id="factIn" placeholder="e.g. My shop opens at 9am" style="flex:1"><button id="factAdd">Add</button></div>
+  <h2 class="hud" style="margin-top:8px">Reminders</h2>
+  <ul class="list" id="rems"></ul>
+  <small>Reminders alert you while Jarvis is open. For a guaranteed alert, tap “Also set phone alarm” on a reminder.</small>
+  <div class="row"><button id="forget">Forget conversation</button><button type="button" data-close>Close</button></div>
+</div></div>
+
+<form class="sheet" id="sheet"><div>
+  <h2 class="hud">Settings</h2>
   <label for="key">Gemini API key (stays on this phone)</label>
   <input id="key" type="password" autocomplete="off" placeholder="AIza…">
-  <label for="voice">Voice</label><select id="voice"></select>
+  <label for="lang">I speak</label><select id="lang"></select>
+  <label for="to">Translate to</label><select id="to"></select>
+  <label for="voice">Phone voice (normal mode)</label><select id="voice"></select>
+  <label for="lvoice">Live mode voice</label><select id="lvoice"></select>
   <label for="pc">PC Jarvis dashboard address (optional, home Wi-Fi)</label>
   <input id="pc" type="url" placeholder="http://192.168.1.10:8000">
-  <div class="row"><button type="submit" class="go">Save</button><button type="button" id="forget">Forget conversation</button></div>
+  <div class="row"><button type="submit" class="go">Save</button><button type="button" data-close>Close</button></div>
   <small>Get a free key at aistudio.google.com/apikey.</small>
-</form></div>
+</div></form>
 
-<script>
-{
-const $ = s => document.querySelector(s);
-// Same order as the PC Jarvis (core/gemini.py): fastest healthy ones first; 2.5 models are closed to new keys.
-const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.6-flash', 'gemini-flash-latest'];
-const SYSTEM = `You are JARVIS, a witty, concise British butler-AI on the user's Android phone. Call the user "sir" or "ma'am" sparingly.
-Reply format, strictly:
-1) First, one or two short sentences to be spoken aloud.
-2) Then, only if useful, detail panels. Each panel starts with a line "## Title" followed by short paragraphs or "- " bullets.
-3) If the user wants the phone to do something, end with exactly one line: ACTION {json}
-   Allowed json: {"type":"call","number":"+..."} {"type":"sms","number":"+...","text":"..."} {"type":"whatsapp","number":"+...","text":"..."}
-   {"type":"maps","query":"..."} {"type":"navigate","to":"..."} {"type":"youtube","query":"..."} {"type":"web","url":"https://..."}
-   {"type":"alarm","hour":7,"minute":30} {"type":"timer","seconds":300} {"type":"pc"}
-   For call/sms/whatsapp leave "number" empty if you do not know it; the user will pick a contact.
-Use Google Search for anything current (news, weather, prices, scores). Today is ${new Date().toDateString()}.`;
+<div id="scan" role="dialog" aria-label="Scan mode">
+  <video playsinline muted></video>
+  <svg></svg>
+  <div class="top hud" id="scanMsg">Scanning…</div>
+  <div class="bar"><button class="go" id="scanAsk">Ask about this</button><button id="scanClose">✕ Close</button></div>
+</div>
 
-let st = {};
-try { st = JSON.parse(localStorage.getItem('jm.settings') || '{}'); } catch (e) {}
-let hist = [];
-try { hist = JSON.parse(localStorage.getItem('jm.history') || '[]'); } catch (e) {}
-const save = () => { try { localStorage.setItem('jm.settings', JSON.stringify(st)); localStorage.setItem('jm.history', JSON.stringify(hist.slice(-16))); } catch (e) {} };
-
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function md(s) {
-  const out = [];
-  let list = false;
-  for (const raw of s.split('\n')) {
-    let l = esc(raw.trim()).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-    const li = /^[-*] /.test(l);
-    if (li && !list) out.push('<ul>'); if (!li && list) out.push('</ul>'); list = li;
-    if (li) out.push('<li>' + l.slice(2) + '</li>'); else if (l) out.push('<p>' + l + '</p>');
-  }
-  if (list) out.push('</ul>');
-  return out.join('');
-}
-
-// ── reply → speech, panels, action ──
-function parse(text) {
-  let action = null;
-  text = text.replace(/^\s*ACTION\s*(\{.*\})\s*$/m, (_, j) => { try { action = JSON.parse(j); } catch (e) {} return ''; });
-  const [speech, ...rest] = text.split(/^##\s+/m);
-  const cards = rest.map(b => { const [t, ...body] = b.split('\n'); return { title: t.trim(), body: body.join('\n').trim() }; });
-  return { speech: speech.trim(), cards, action };
-}
-
-// The model's action is untrusted: only these shapes become links, every value encoded.
-function actionLink(a) {
-  const num = String(a.number || '').replace(/[^0-9+*#]/g, '');
-  const enc = encodeURIComponent, txt = enc(a.text || '');
-  const int = (v, lo, hi) => Math.min(hi, Math.max(lo, parseInt(v, 10) || 0));
-  switch (a.type) {
-    case 'call': return num && { label: 'Call ' + num, url: 'tel:' + num };
-    case 'sms': return num && { label: 'Text ' + num, url: `sms:${num}?body=${txt}` };
-    case 'whatsapp': return num && { label: 'WhatsApp ' + num, url: `https://wa.me/${num.replace(/\D/g, '')}?text=${txt}` };
-    case 'maps': return { label: 'Show on map', url: 'https://www.google.com/maps/search/?api=1&query=' + enc(a.query || '') };
-    case 'navigate': return { label: 'Navigate', url: 'https://www.google.com/maps/dir/?api=1&destination=' + enc(a.to || '') };
-    case 'youtube': return { label: 'Open YouTube', url: 'https://www.youtube.com/results?search_query=' + enc(a.query || '') };
-    case 'web': return /^https?:\/\//i.test(a.url || '') && { label: 'Open link', url: a.url };
-    case 'alarm': { const h = int(a.hour, 0, 23), m = int(a.minute, 0, 59);
-      return { label: `Set alarm ${h}:${String(m).padStart(2, '0')}`, url: `intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${h};i.android.intent.extra.alarm.MINUTES=${m};end` }; }
-    case 'timer': { const s = int(a.seconds, 1, 86400);
-      return { label: `Start ${Math.round(s / 60) || 1}-min timer`, url: `intent:#Intent;action=android.intent.action.SET_TIMER;i.android.intent.extra.alarm.LENGTH=${s};b.android.intent.extra.alarm.SKIP_UI=true;end` }; }
-    case 'pc': return /^https?:\/\//i.test(st.pc || '') && { label: 'Open PC Jarvis', url: st.pc };
-  }
-  return null;
-}
-
-function actionCard(a) {
-  const el = document.createElement('div');
-  el.className = 'card act';
-  const link = actionLink(a);
-  const needsContact = ['call', 'sms', 'whatsapp'].includes(a.type) && !link;
-  el.innerHTML = '<h2>Ready when you are</h2>' + (link ? `<a class="go" role="button" href="${esc(link.url)}"${/^https?:/.test(link.url) ? ' target="_blank" rel="noopener"' : ''} style="display:inline-flex;align-items:center;padding:0 16px;min-height:44px;border-radius:14px;text-decoration:none">${esc(link.label)}</a>` :
-    needsContact ? '<p>Who should I contact?</p>' : `<p>I can't do "${esc(a.type)}" from here.</p>`);
-  if (needsContact) {
-    const b = document.createElement('button'); b.className = 'go'; b.textContent = 'Pick contact';
-    b.onclick = async () => {
-      if (!('contacts' in navigator)) { b.replaceWith(Object.assign(document.createElement('p'), { textContent: 'This browser cannot open contacts. Say the number instead.' })); return; }
-      try { const [c] = await navigator.contacts.select(['name', 'tel']); if (c && c.tel[0]) el.replaceWith(actionCard({ ...a, number: c.tel[0] })); } catch (e) {}
-    };
-    el.append(b);
-  }
-  return el;
-}
-
-// ── panels: tap to pull one up full screen, swipe down to put it back ──
-function show(p, sources) {
-  $('#reply').textContent = p.speech;
-  const box = $('#cards'); box.innerHTML = '';
-  const cards = p.cards.slice();
-  if (sources.length) cards.push({ title: 'Sources', body: sources.map(s => `- [${s.title}](${s.uri})`).join('\n') });
-  for (const c of cards) {
-    const el = document.createElement('div'); el.className = 'card'; el.tabIndex = 0; el.setAttribute('role', 'button');
-    el.innerHTML = `<h2>${esc(c.title)}</h2>${md(c.body)}`;
-    el.onclick = e => { if (e.target.closest('a')) return; $('#fullBody').innerHTML = el.innerHTML; $('#full').classList.add('on'); };
-    el.onkeydown = e => { if (e.key === 'Enter') el.click(); };
-    box.append(el);
-  }
-  if (p.action) box.prepend(actionCard(p.action));
-}
-const closeFull = () => $('#full').classList.remove('on');
-$('#full .x').onclick = closeFull;
-let y0 = null;
-$('#full').addEventListener('touchstart', e => { y0 = $('#full').scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
-$('#full').addEventListener('touchend', e => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 90) closeFull(); y0 = null; });
-
-// ── the brain ──
-const setState = (s, msg) => { $('#reactor').className = s; $('#status').textContent = msg; };
-async function gemini(parts, search) {
-  const body = { system_instruction: { parts: [{ text: SYSTEM }] }, contents: [...hist, { role: 'user', parts }] };
-  if (search) body.tools = [{ google_search: {} }];
-  let last, busy = false;
-  for (const m of MODELS) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.key }, body: JSON.stringify(body) });
-    if (r.ok) return r.json();
-    last = { status: r.status, msg: (await r.json().catch(() => ({}))).error?.message || 'HTTP ' + r.status };
-    if (r.status === 401 || r.status === 403 || /api key/i.test(last.msg)) { busy = false; break; }  // the key is refused: no model will help
-    if ([429, 500, 503, 504].includes(r.status)) busy = true;
-    // anything else (busy, retired, unsupported) → try the next model
-  }
-  const err = new Error(last.msg);
-  err.status = busy ? 503 : last.status; throw err;
-}
-
-async function ask(text, image) {
-  if (!st.key) { openSheet(); setState('', 'Add your Gemini key first'); return; }
-  $('#said').textContent = text ? '“' + text + '”' : '';
-  setState('thinking', 'Thinking…');
-  const parts = [{ text: text || 'What am I looking at? Identify it and give the most useful details.' }];
-  if (image) parts.push({ inline_data: { mime_type: image.type, data: image.data } });
-  try {
-    let data;
-    try { data = await gemini(parts, true); }
-    catch (e) { if ([400, 429, 503].includes(e.status)) data = await gemini(parts, false); else throw e; }  // search quota/limits → answer without it
-    const cand = data.candidates?.[0];
-    const reply = (cand?.content?.parts || []).map(p => p.text || '').join('').trim() || 'I have nothing on that, I am afraid.';
-    const sources = (cand?.groundingMetadata?.groundingChunks || []).map(c => c.web).filter(w => w && /^https?:/.test(w.uri)).slice(0, 5);
-    hist.push({ role: 'user', parts: [{ text: parts[0].text }] }, { role: 'model', parts: [{ text: reply }] });
-    save();
-    const p = parse(reply);
-    show(p, sources);
-    speak(p.speech);
-  } catch (e) {
-    setState('', /key/i.test(e.message) ? 'That API key was refused. Check it in settings.' : [429, 500, 503].includes(e.status) ? 'Google\'s servers are busy right now. Try again in a minute.' : 'Error: ' + e.message);
-  }
-}
-
-// ── voice out / in ──
-function speak(text) {
-  if (!('speechSynthesis' in window) || !text) return after();
-  const u = new SpeechSynthesisUtterance(text.replace(/[*#_]/g, ''));
-  const v = speechSynthesis.getVoices().find(v => v.name === st.voice); if (v) u.voice = v;
-  u.rate = 1.05; u.onend = u.onerror = after;
-  setState('speaking', 'Speaking…'); speechSynthesis.cancel(); speechSynthesis.speak(u);
-}
-function after() { setState('', 'Tap the reactor and speak'); if (st.hf) setTimeout(listen, 400); }
-
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null;
-function listen() {
-  if (!SR) { setState('', 'Voice input needs Chrome on Android. Type instead.'); return; }
-  if (rec) { rec.stop(); return; }
-  speechSynthesis.cancel();
-  rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.interimResults = true;
-  let final = '';
-  rec.onresult = e => { const r = e.results[e.results.length - 1]; $('#said').textContent = r[0].transcript; if (r.isFinal) final = r[0].transcript; };
-  rec.onerror = e => setState('', e.error === 'not-allowed' ? 'Microphone blocked — allow it in site settings.' : 'Did not catch that.');
-  rec.onend = () => { rec = null; if (final) ask(final); else if ($('#reactor').className === 'listening') setState('', 'Tap the reactor and speak'); };
-  setState('listening', 'Listening…'); rec.start();
-}
-$('#reactor').onclick = listen;
-$('#hf').onclick = () => { st.hf = !st.hf; $('#hf').setAttribute('aria-pressed', !!st.hf); save(); if (st.hf) listen(); };
-$('#hf').setAttribute('aria-pressed', !!st.hf);
-$('#txt').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) { ask(e.target.value.trim()); e.target.value = ''; } };
-
-// ── camera: shrink the photo, then ask about it ──
-$('#cam').onclick = () => $('#camIn').click();
-$('#camIn').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  const img = await createImageBitmap(f), k = Math.min(1, 1280 / Math.max(img.width, img.height));
-  const c = Object.assign(document.createElement('canvas'), { width: img.width * k, height: img.height * k });
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  ask($('#txt').value.trim(), { type: 'image/jpeg', data: c.toDataURL('image/jpeg', .85).split(',')[1] });
-  $('#txt').value = '';
-};
-
-// ── settings ──
-function fillVoices() {
-  const vs = speechSynthesis.getVoices();
-  $('#voice').innerHTML = '<option value="">Phone default</option>' + vs.map(v => `<option${v.name === st.voice ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
-}
-function openSheet() { $('#key').value = st.key || ''; $('#pc').value = st.pc || ''; fillVoices(); $('#sheet').classList.add('on'); }
-if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = fillVoices;
-$('#gear').onclick = openSheet;
-$('#sheet').onclick = e => { if (e.target.id === 'sheet') $('#sheet').classList.remove('on'); };
-$('#sheet form').onsubmit = e => { e.preventDefault(); st.key = $('#key').value.trim(); st.voice = $('#voice').value; st.pc = $('#pc').value.trim(); save(); $('#sheet').classList.remove('on'); setState('', 'Ready. Tap the reactor and speak'); };
-$('#forget').onclick = () => { hist = []; save(); $('#cards').innerHTML = ''; $('#reply').textContent = 'Conversation forgotten.'; };
-
-if (!st.key) setState('', 'Tap ⚙ to add your Gemini key');
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
-window.__jm = { parse, actionLink };   // for the self-check
-}
-</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>
