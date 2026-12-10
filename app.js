@@ -81,6 +81,7 @@ export const TEXT_RULES = `Reply format, strictly:
 3) Special lines, each on its own line, only when needed:
    ACTION {json} - make the phone do something. Allowed json: {"type":"call","number":"+..."} {"type":"sms","number":"+...","text":"..."}
      {"type":"whatsapp","number":"+...","text":"..."} {"type":"maps","query":"..."} {"type":"navigate","to":"..."} {"type":"youtube","query":"..."}
+     {"type":"spotify","query":"song, artist or playlist"} - use for any request to play music.
      {"type":"web","url":"https://..."} {"type":"alarm","hour":7,"minute":30} {"type":"timer","seconds":300} {"type":"pc"}
      For call/sms/whatsapp leave "number" empty if unknown; the user will pick a contact.
    REMEMBER: <one short fact> - only when the user tells you something about themselves worth keeping, or asks you to remember/note something.
@@ -142,6 +143,7 @@ export function actionLink(a) {
       : a.text && { label: 'Send on WhatsApp', url: `https://wa.me/?text=${txt}` };
     case 'maps': return { label: 'Show on map', url: 'https://www.google.com/maps/search/?api=1&query=' + enc(a.query || '') };
     case 'navigate': return { label: 'Navigate', url: 'https://www.google.com/maps/dir/?api=1&destination=' + enc(a.to || '') };
+    case 'spotify': return { label: '▶ Play on Spotify', url: 'https://open.spotify.com/search/' + enc(a.query || '') };
     case 'youtube': return { label: 'Open YouTube', url: 'https://www.youtube.com/results?search_query=' + enc(a.query || '') };
     case 'web': return /^https?:\/\//i.test(a.url || '') && { label: 'Open link', url: a.url };
     case 'alarm': { const h = int(a.hour, 0, 23), m = int(a.minute, 0, 59);
