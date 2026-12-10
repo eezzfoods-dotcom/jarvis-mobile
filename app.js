@@ -5,8 +5,10 @@ import { record, recording, stopRecording, beep } from './hear.js';
 import { freeGenerate } from './free.js';
 // Inside the Jarvis Android app, the phone's own speech recogniser and voice stand in for Chrome's (the app's WebView has neither).
 export const NATIVE = window.JarvisNative || null;
+const cbs = {};
+export const onNative = (id, fn) => { cbs[id] = fn; };   // events the Android app sends, e.g. "msgs" when a message arrives
 if (NATIVE) {
-  const cbs = {}; let seq = 0;
+  let seq = 0;
   window.__native = (id, type, data) => cbs[id]?.(type, data);
   class NativeSR {
     constructor() { this.id = 'sr' + ++seq; this.lang = ''; this.continuous = false; this.interimResults = false; }
@@ -301,6 +303,10 @@ export const tools = {
   chart(spec) { const el = chartCard(spec); if (!el) return 'chart data was invalid'; addCard(el); return 'shown'; },
   action(a) {
     a = a || {};
+    if (a.type === 'reply') {
+      if (!NATIVE?.reply) { toast('Replying needs the Jarvis Android app'); return 'not available here'; }
+      const r = NATIVE.reply(String(a.to || ''), String(a.text || '')); toast((r.startsWith('sent') ? '✉ ' : '⚠ ') + r); return r;
+    }
     if (a.type === 'media') { const ok = NATIVE?.media(String(a.cmd || '')); toast(ok ? '🎵 ' + a.cmd : 'Music control needs the Jarvis Android app'); return ok ? 'done' : 'not available here'; }
     // In the Android app, things that are safe to open straight away open without a tap; calls and messages still wait for one.
     if (NATIVE && a.type === 'spotify' && NATIVE.playMusic(String(a.query || ''))) { toast('▶ Playing on Spotify'); return 'playing'; }
@@ -599,6 +605,30 @@ chip('wake').onclick = () => {
   else { wakeRec?.abort(); NATIVE?.keepScreenOn(false); wakeLock?.release?.().catch(() => {}); wakeLock = null; setState('', idle()); }
 };
 wakeChip(); if (st.wake) { setState('', idle()); keepAwake(); setTimeout(wakeListen, 1500); }
+
+// Shake the phone to talk; turn it face down to make Jarvis (and the music) stop.
+function hush() {
+  speechSynthesis.cancel(); if (recording()) stopRecording(); if (live?.on) live.stop();
+  NATIVE?.media('pause'); NATIVE?.stopRing?.(); setState('', 'Stopped (phone turned over). ' + idle());
+}
+export function motion() {
+  let peaks = [], down = 0, flipped = false, rest = 0;
+  return (e, now = performance.now()) => {
+    if (st.motion === false) return;
+    const a = e.acceleration, g = e.accelerationIncludingGravity;
+    if (a && a.x != null && now > rest) {
+      const m = Math.hypot(a.x, a.y, a.z);
+      if (m > 15 && (!peaks.length || now - peaks.at(-1) > 120)) peaks.push(now);
+      peaks = peaks.filter(t => now - t < 900);
+      if (peaks.length >= 3) { peaks = []; rest = now + 2500; listen(); return 'shake'; }   // three hard jolts: not a bump in the road
+    }
+    if (g && g.z != null) {
+      if (g.z < -8.5) { down ||= now; if (!flipped && now - down > 600) { flipped = true; hush(); return 'flip'; } }
+      else if (g.z > -3) { down = 0; flipped = false; }
+    }
+  };
+}
+window.addEventListener('devicemotion', motion());
 chip('live').onclick = async () => {
   try {
     live ||= await import('./live.js');
@@ -634,6 +664,7 @@ function openSettings() {
   $('#lang').innerHTML = opts(LANGS, st.lang); $('#to').innerHTML = opts(LANGS, st.to);
   $('#lvoice').innerHTML = opts(Object.fromEntries(LIVE_VOICES.map(v => [v, v])), st.lvoice || 'Charon');
   $('#near').value = st.near === false ? '0' : '1';
+  $('#motion').value = st.motion === false ? '0' : '1';
   $('#groq').value = st.groq || ''; $('#or').value = st.or || '';
   fillVoices(); $('#sheet').classList.add('on');
 }
@@ -641,7 +672,7 @@ if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = fillVoices;
 $('#gear').onclick = openSettings;
 $('#sheet').onsubmit = e => {
   e.preventDefault();
-  Object.assign(st, { key: $('#key').value.trim(), voice: $('#voice').value, pc: $('#pc').value.trim(), lang: $('#lang').value, to: $('#to').value, lvoice: $('#lvoice').value, near: $('#near').value === '1', groq: $('#groq').value.trim(), or: $('#or').value.trim() });
+  Object.assign(st, { key: $('#key').value.trim(), voice: $('#voice').value, pc: $('#pc').value.trim(), lang: $('#lang').value, to: $('#to').value, lvoice: $('#lvoice').value, near: $('#near').value === '1', motion: $('#motion').value === '1', groq: $('#groq').value.trim(), or: $('#or').value.trim() });
   save(); swapLabel(); $('#sheet').classList.remove('on'); setState('', 'Checking your keys…');
   checkKeys().then(t => { setState('', t); if (t.includes('✗')) toast('Key problem: ' + t); });
 };

@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
     String srId;
     TextToSpeech tts;
     volatile boolean ttsReady;
+    static volatile MainActivity live;   // lets the message service tell the page about new messages
 
     static boolean ours(Uri u) {
         return u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost())
@@ -128,7 +129,10 @@ public class MainActivity extends Activity {
         });
     }
 
+    @Override protected void onResume() { super.onResume(); live = this; MsgService.Ringer.stop(); }   // found the phone: stop ringing
+
     @Override protected void onDestroy() {
+        if (live == this) live = null;
         if (sr != null) sr.destroy();
         if (tts != null) tts.shutdown();
         web.destroy();
@@ -170,7 +174,27 @@ public class MainActivity extends Activity {
 
     // ── what the page can ask for ───────────────────────────────────────────────
     class Bridge {
-        @JavascriptInterface public String version() { return "1"; }
+        @JavascriptInterface public String version() { return "2"; }
+
+        // messages (needs Notification access, which only the user can turn on in Android settings)
+        @JavascriptInterface public boolean msgAccess() {
+            String on = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+            return on != null && on.contains(getPackageName());
+        }
+        @JavascriptInterface public void openMsgAccess() {
+            if (trusted) startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+        @JavascriptInterface public String messages() { return trusted ? MsgService.json() : "[]"; }
+        @JavascriptInterface public String reply(String to, String text) {
+            return trusted ? MsgService.reply(MainActivity.this, to, text) : "not allowed";
+        }
+        /** readMode: off | auto | always. findCode: the word that makes the phone ring (4+ letters, or empty for off). */
+        @JavascriptInterface public void setPrefs(String readMode, String findCode) {
+            if (!trusted) return;
+            MsgService.prefs(MainActivity.this).edit().putString("readMode", readMode).putString("findCode", findCode == null ? "" : findCode.trim()).apply();
+        }
+        @JavascriptInterface public void testRing() { if (trusted) MsgService.Ringer.ring(MainActivity.this); }
+        @JavascriptInterface public void stopRing() { MsgService.Ringer.stop(); }
 
         /** Ask Spotify to find and start playing something, the way Google Assistant does. */
         @JavascriptInterface public boolean playMusic(String query) {

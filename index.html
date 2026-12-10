@@ -316,6 +316,15 @@ small{color:var(--dim)}
   <label for="to">Translate to</label><select id="to"></select>
   <label for="voice">Phone voice (normal mode)</label><select id="voice"></select>
   <label for="lvoice">Live mode voice</label><select id="lvoice"></select>
+  <label for="motion">Shake to talk, turn face down to stop</label><select id="motion"><option value="1">On</option><option value="0">Off</option></select>
+  <div id="appSet" hidden>
+    <label for="readMode">Read new WhatsApp and SMS messages aloud</label>
+    <select id="readMode"><option value="auto">Only in the car or with earphones</option><option value="always">Always</option><option value="off">Never</option></select>
+    <button type="button" id="msgAccess">Allow Jarvis to see messages</button>
+    <label for="findCode">Find my phone: secret word (send it by SMS or WhatsApp from any phone and this phone rings loudly)</label>
+    <input id="findCode" autocomplete="off" placeholder="e.g. mango4821">
+    <button type="button" id="testRing">Test the ring</button>
+  </div>
   <label for="near">Listen to</label><select id="near"><option value="1">Only voices close to the phone</option><option value="0">The whole room (quiet places)</option></select>
   <label for="groq">Free backup when Gemini runs out: Groq key (free at console.groq.com)</label>
   <input id="groq" type="password" autocomplete="off" placeholder="gsk_…">
@@ -342,5 +351,6 @@ small{color:var(--dim)}
 <script type="module" src="interp.js"></script>
 <script type="module" src="vault.js"></script>
 <script type="module" src="play.js"></script>
+<script type="module" src="msgs.js"></script>
 </body>
 </html>
