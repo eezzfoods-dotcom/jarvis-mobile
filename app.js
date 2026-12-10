@@ -184,7 +184,7 @@ export function actionLink(a) {
     case 'youtube': return { label: 'Open YouTube', url: 'https://www.youtube.com/results?search_query=' + enc(a.query || '') };
     case 'web': return /^https?:\/\//i.test(a.url || '') && { label: 'Open link', url: a.url };
     case 'alarm': { const h = int(a.hour, 0, 23), m = int(a.minute, 0, 59);
-      return { label: `Set alarm ${h}:${pad(m)}`, url: `intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${h};i.android.intent.extra.alarm.MINUTES=${m};S.android.intent.extra.alarm.MESSAGE=${enc(a.text || 'JARVIS')};end` }; }
+      return { label: `Set alarm ${h}:${pad(m)}`, url: `intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${h};i.android.intent.extra.alarm.MINUTES=${m};S.android.intent.extra.alarm.MESSAGE=${enc(a.text || 'JARVIS')};b.android.intent.extra.alarm.SKIP_UI=true;end` }; }
     case 'timer': { const s = int(a.seconds, 1, 86400);
       return { label: `Start ${Math.round(s / 60) || 1}-min timer`, url: `intent:#Intent;action=android.intent.action.SET_TIMER;i.android.intent.extra.alarm.LENGTH=${s};b.android.intent.extra.alarm.SKIP_UI=true;end` }; }
     case 'pc': return /^https?:\/\//i.test(st.pc || '') && { label: 'Open PC Jarvis', url: st.pc };
@@ -310,10 +310,12 @@ export const tools = {
     if (a.type === 'media') { const ok = NATIVE?.media(String(a.cmd || '')); toast(ok ? '🎵 ' + a.cmd : 'Music control needs the Jarvis Android app'); return ok ? 'done' : 'not available here'; }
     // In the Android app, things that are safe to open straight away open without a tap; calls and messages still wait for one.
     if (NATIVE && a.type === 'spotify' && NATIVE.playMusic(String(a.query || ''))) { toast('▶ Playing on Spotify'); return 'playing'; }
-    addCard(actionCard(a));
     const l = NATIVE && ['youtube', 'maps', 'navigate', 'alarm', 'timer'].includes(a.type) && actionLink(a);
-    if (l && NATIVE.open(l.url)) return 'opened';
-    return 'button shown; the user taps it to confirm';
+    const done = !!(l && NATIVE.open(l.url));
+    const el = actionCard(a);
+    if (done) el.querySelector('h2').textContent = a.type === 'alarm' ? '✓ Alarm set' : a.type === 'timer' ? '✓ Timer started' : '✓ Opened';
+    addCard(el);
+    return done ? 'done' : 'button shown; the user taps it to confirm';
   },
   remember(fact) {
     fact = String(fact || '').trim().slice(0, 200);
