@@ -136,6 +136,7 @@ textarea{width:100%;font:16px/1.5 Inter,sans-serif;color:var(--ink);background:v
 #chips button{flex:none;border-radius:22px;background:#04121de6;display:inline-flex;gap:6px;align-items:center;font:600 15px Rajdhani,sans-serif;letter-spacing:.06em}
 #chips button .ico{color:var(--cy)}
 #chips button[aria-pressed=true]{border-color:var(--cy);color:var(--cy);box-shadow:0 0 14px #4ff0ff44}
+#chips [data-c=wake][aria-pressed=true]{border-color:var(--cy);color:var(--cy);box-shadow:0 0 14px #4ff0ff55}
 #chips [data-c=live][aria-pressed=true]{border-color:var(--red);color:var(--red);box-shadow:0 0 14px #ff4d6d55}
 #dock{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#01070df0;border-top:1px solid var(--line);z-index:5}
 #dock input{flex:1;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 12px;min-height:44px}
@@ -272,6 +273,7 @@ small{color:var(--dim)}
 <div id="toast" role="status"></div>
 
 <nav id="chips" aria-label="Modes">
+  <button data-c="wake" aria-pressed="false"><svg class="ico"><use href="#i-mic"/></svg>Hey Jarvis</button>
   <button data-c="live" aria-pressed="false"><svg class="ico"><use href="#i-mic"/></svg>Live</button>
   <button data-c="scan"><svg class="ico"><use href="#i-scan"/></svg>Scan</button>
   <button data-c="brief"><svg class="ico"><use href="#i-sun"/></svg>Briefing</button>

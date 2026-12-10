@@ -2,6 +2,7 @@
 // action items and reminders. Audio is sent in 5-minute parts so long meetings fit Gemini's request size.
 import { esc, st, toast, generate, overlay, store, present, tools, PERSONA, context, TEXT_RULES, errText, setState } from './app.js';
 import { addCmd } from './home.js';
+import { wav, b64, WORKLET } from './hear.js';
 
 const RATE = 16000, PART = 5 * 60 * RATE, MAX_MIN = 60;
 const meetings = store.get('jm.meetings', []);    // [{ t, title, reply, transcript }]
@@ -30,24 +31,12 @@ $o('#mtList').addEventListener('click', e => {
 });
 ov.onopen = list;
 
-// 16-bit mono PCM → WAV file bytes.
-export function wav(chunks, rate = RATE) {
-  const n = chunks.reduce((a, c) => a + c.length, 0), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
-  const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
-  let o = 44; for (const c of chunks) { new Int16Array(buf, o, c.length).set(c); o += c.length * 2; }
-  return buf;
-}
-const b64 = buf => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
-
 async function start() {
   if (!st.key) { toast('Add your Gemini key in ⚙ first'); return; }
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); }
   catch (e) { toast('Microphone blocked — allow it in site settings.'); return; }
   ctx = new AudioContext({ sampleRate: RATE });
-  const code = `class R extends AudioWorkletProcessor{process(i){const c=i[0][0];if(c){const o=new Int16Array(c.length);for(let k=0;k<c.length;k++){const v=Math.max(-1,Math.min(1,c[k]));o[k]=v<0?v*32768:v*32767}this.port.postMessage(o,[o.buffer])}return true}}registerProcessor('rec',R)`;
-  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
   node = new AudioWorkletNode(ctx, 'rec');
   let peak = 0;
   node.port.onmessage = e => {

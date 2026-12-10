@@ -1,5 +1,5 @@
 // home.js — the HUD around the reactor: instruments, one-tap commands, moving background, boot sequence.
-import { $, esc, st, save, ask, rems, mem, toast, fmtTime, tools } from './app.js';
+import { $, esc, st, save, ask, rems, mem, toast, fmtTime, tools, ext } from './app.js';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -87,18 +87,28 @@ async function weather(force) {
     const p = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { timeout: 10000, maximumAge: 30 * 60e3 }));
     const { latitude: la, longitude: lo } = p.coords;
     const [f, g] = await Promise.all([
-      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=2&timezone=auto`).then(r => r.json()),
+      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=3&timezone=auto`).then(r => r.json()),
       fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${la}&longitude=${lo}&localityLanguage=en`).then(r => r.json()).catch(() => ({})),
     ]);
     const now = new Date(), idx = Math.max(0, f.hourly.time.findIndex(t => new Date(t) >= now) - 1);
     const w = { t: Date.now(), temp: f.current.temperature_2m, code: f.current.weather_code, wind: f.current.wind_speed_10m,
       hi: f.daily.temperature_2m_max[0], lo: f.daily.temperature_2m_min[0], rain: f.daily.precipitation_probability_max[0],
-      hourly: f.hourly.temperature_2m.slice(idx, idx + 12), place: g.city || g.locality || '' };
+      hourly: f.hourly.temperature_2m.slice(idx, idx + 12), place: g.city || g.locality || '',
+      days: f.daily.time.map((d, i) => [d, f.daily.temperature_2m_max[i], f.daily.temperature_2m_min[i], f.daily.precipitation_probability_max[i]]) };
     localStorage.setItem('jm.wx', JSON.stringify(w)); drawWx(w);
   } catch (e) { $('#wx').innerHTML = `<div class="sub">${e.code === 1 ? 'Location blocked — allow it in site settings, then tap.' : 'Weather unavailable. Tap to retry.'}</div>`; }
 }
 $('#wxTile').onclick = () => weather(true);
-navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') weather(); }).catch(() => {});
+// Give the brain the phone's own weather so "how is the weather today" needs no web search or guessing where the user is.
+ext.context.push(() => {
+  let w = null; try { w = JSON.parse(localStorage.getItem('jm.wx')); } catch (e) {}
+  if (!w || Date.now() - w.t > 3 * 3600e3) { if (geoOK) weather(); return 'The user\'s location is not known yet. For weather here, answer for the city they mention, or ask them to tap the weather tile on the home screen to allow location.'; }
+  return `Weather where the user is (${w.place || 'current location'}), measured at ${new Date(w.t).toLocaleTimeString()}: now ${Math.round(w.temp)}°C, ${WMO(w.code)[0]}, wind ${Math.round(w.wind)} km/h.`
+    + (w.days || [[ 'today', w.hi, w.lo, w.rain ]]).map(([d, hi, lo, r]) => ` ${d}: high ${Math.round(hi)}°, low ${Math.round(lo)}°, rain chance ${r ?? 0}%.`).join('')
+    + ' Use this for weather here; search only for other places.';
+});
+let geoOK = false;   // only look up location by itself once the user has allowed it (no surprise prompts)
+navigator.permissions?.query({ name: 'geolocation' }).then(p => { if ((geoOK = p.state === 'granted')) weather(); }).catch(() => {});
 try { const c = JSON.parse(localStorage.getItem('jm.wx') || 'null'); if (c) drawWx(c); } catch (e) {}
 
 // ── compass ─────────────────────────────────────────────────────────────────

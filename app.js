@@ -1,6 +1,7 @@
 // app.js — JARVIS mobile: settings, memory, reminders, the brain, panels, charts, phone actions.
 // live.js (Live voice) and scan.js (camera HUD) are loaded on demand and use the exports below.
 
+import { record, recording, stopRecording, beep } from './hear.js';
 export const $ = s => document.querySelector(s);
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -68,7 +69,7 @@ export function context() {
   const facts = mem.map(m => '- ' + m.fact).join('\n') || '(nothing yet)';
   const pending = rems.filter(r => !r.done).map(r => `- ${localIso(new Date(r.at))}: ${r.text}`).join('\n') || '(none)';
   return `Now: ${now.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}, local time ${localIso(now)} (${Intl.DateTimeFormat().resolvedOptions().timeZone}).
-The user speaks ${LANGS[st.lang] || st.lang}; reply in the language they use.
+The user's main language is ${LANGS[st.lang] || st.lang}, but always reply in the language of their LATEST message: English → English, Tamil → Tamil, and so on. Tamil (or another Indian language) typed in English letters counts as that language. Write Indian languages in their own script, not English letters, so they can be read aloud.
 What you know about the user (use it naturally, do not recite it unasked):
 ${facts}
 The user's pending reminders:
@@ -359,12 +360,14 @@ export async function ask(text, image, label) {
     try { data = await generate({ ...body, tools: [{ google_search: {} }] }); }
     catch (e) { if ([400, 429, 503].includes(e.status)) data = await generate(body); else throw e; }  // search quota/limits → answer without it
     const cand = data.candidates?.[0];
-    const reply = (cand?.content?.parts || []).map(p => p.text || '').join('').trim() || 'I have nothing on that, I am afraid.';
+    let heard = '';
+    const reply = (cand?.content?.parts || []).map(p => p.text || '').join('').replace(/^\s*HEARD:\s*(.*)$/m, (_, h) => { heard = h.trim(); return ''; }).trim() || 'I have nothing on that, I am afraid.';
+    if (heard) $('#said').textContent = '“' + heard + '”';
     const sources = (cand?.groundingMetadata?.groundingChunks || []).map(c => c.web).filter(w => w && /^https?:/.test(w.uri)).slice(0, 5);
-    hist.push({ role: 'user', parts: [{ text: parts[0].text }] }, { role: 'model', parts: [{ text: reply }] });
+    hist.push({ role: 'user', parts: [{ text: heard || parts[0].text }] }, { role: 'model', parts: [{ text: reply }] });
     save();
     show(parse(reply), sources);
-  } catch (e) { setState('', errText(e)); }
+  } catch (e) { setState('', errText(e)); if (st.wake) setTimeout(wakeListen, 1500); }
 }
 
 // Show a reply that did not come from ask() (e.g. meeting notes), and keep it for follow-up questions.
@@ -386,7 +389,8 @@ function show(p, sources) {
   batch = false;
   for (const f of p.remember) tools.remember(f);
   for (const f of p.forget) tools.forget(f);
-  speak(p.speech, p.lang);
+  const first = p.cards[0];
+  speak(p.speech || (first ? first.title + '. ' + first.body.replace(/[|#*-]+/g, ' ').slice(0, 300) : ''), p.lang);
 }
 
 // ── voice out / in (normal mode) ────────────────────────────────────────────
@@ -410,11 +414,45 @@ export function speak(text, lang) {
   u.rate = 1.05; u.onend = u.onerror = after;
   setState('speaking', 'Speaking…'); speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
-function after() { setState('', 'Tap the reactor and speak'); if (st.hf && !live?.on) setTimeout(listen, 400); }
+const idle = () => st.wake ? 'Say “Hey Jarvis”' : 'Tap the reactor and speak';
+function after() { setState('', idle()); if (st.hf && !live?.on) setTimeout(listen, 400); else if (st.wake) setTimeout(wakeListen, 400); }
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
-function listen() {
+const VOICE = 'My spoken request is in this audio. Start your reply with one line "HEARD: <my exact words, in the script of the language I spoke>", then answer in the same language I spoke.';
+async function listen() {
+  if (live?.on) { live.stop(); return; }
+  if (recording()) { stopRecording(); return; }
+  if (!st.key) { ask(''); return; }
+  if (!window.AudioWorkletNode || !navigator.mediaDevices?.getUserMedia) return listenSR();
+  if (wakeRec) { const r = wakeRec; await new Promise(ok => { r.onend = () => { wakeRec = null; ok(); }; r.abort(); }); }
+  speechSynthesis.cancel(); beep();
+  setState('listening', 'Listening… speak in any language');
+  let audio;
+  try { audio = await record({ onLevel: v => $('#reactor').style.setProperty('--lvl', v.toFixed(2)) }); }
+  catch (e) { setState('', 'Microphone blocked — allow it in site settings.'); return; }
+  if (!audio) { setState('', 'Did not hear anything. ' + idle()); if (st.wake) setTimeout(wakeListen, 400); return; }
+  beep(660);
+  ask(VOICE, audio, '🎤 …');
+}
+
+// "Hey Jarvis": while the app is open, an English listener waits for the name, then the request is recorded as above.
+const WAKE = /\b(jarvis|jarvi|jervis|jarvees|jarvus|charvis)\b|ஜார்விஸ்|ஜார்வி|ஜாவிஸ்|जार्विस|జార్విస్|ಜಾರ್ವಿಸ್|ജാർവിസ്/i;
+let wakeRec = null, wakeLock = null, wakeFails = 0;
+function wakeListen() {
+  if (!st.wake || wakeRec || !SR || document.hidden || live?.on || recording() || /thinking|speaking|listening/.test($('#reactor').className)) return;
+  const r = wakeRec = new SR(); r.lang = 'en-IN'; r.continuous = true; r.interimResults = true;
+  let hit = false;
+  r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (WAKE.test(e.results[i][0].transcript)) { hit = true; r.abort(); return; } };
+  r.onerror = e => { if (e.error === 'not-allowed') { st.wake = false; save(); wakeChip(); setState('', 'Microphone blocked — tap Hey Jarvis to try again.'); } else if (e.error !== 'no-speech' && e.error !== 'aborted') wakeFails++; };
+  r.onstart = () => { wakeFails = 0; };
+  r.onend = () => { wakeRec = null; if (hit) listen(); else if (st.wake) setTimeout(wakeListen, Math.min(10000, 300 + wakeFails * 2000)); };
+  try { r.start(); } catch (e) { wakeRec = null; }
+}
+async function keepAwake() { try { if (st.wake && !document.hidden) wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && st.wake) { keepAwake(); wakeListen(); } });
+
+function listenSR() {
   if (live?.on) { live.stop(); return; }
   if (!SR) { setState('', 'Voice input needs Chrome on Android. Type instead.'); return; }
   if (rec) { rec.stop(); return; }
@@ -464,6 +502,13 @@ function swapLabel() {
   chip('swap').textContent = st.swap ? `⇄ ${b}→${a}` : `⇄ ${a}→${b}`;
   chip('swap').hidden = !st.tr; chip('tr').setAttribute('aria-pressed', !!st.tr);
 }
+function wakeChip() { chip('wake').setAttribute('aria-pressed', !!st.wake); }
+chip('wake').onclick = () => {
+  st.wake = !st.wake; save(); wakeChip();
+  if (st.wake) { keepAwake(); toast('Say “Hey Jarvis”, wait for the beep, then speak. The screen stays on while this is on.'); setState('', idle()); wakeListen(); }
+  else { wakeRec?.abort(); wakeLock?.release?.().catch(() => {}); wakeLock = null; setState('', idle()); }
+};
+wakeChip(); if (st.wake) { setState('', idle()); keepAwake(); setTimeout(wakeListen, 1500); }
 chip('live').onclick = async () => {
   try {
     live ||= await import('./live.js');
