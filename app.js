@@ -405,8 +405,9 @@ export async function generate(body, models = MODELS, { free = true } = {}) {
     if ([429, 500, 503, 504].includes(r.status)) busy = true;
     // anything else (busy, retired, unsupported) → try the next model
   }
-  if (QUOTA.test(last.msg) || last.status === 429) geminiRestUntil = Date.now() + 10 * 60e3;
-  if (backup && busy && !body.tools) {
+  const refused = /api key/i.test(last.msg) || [401, 403].includes(last.status);
+  if (QUOTA.test(last.msg) || last.status === 429 || refused) geminiRestUntil = Date.now() + 10 * 60e3;
+  if (backup && (busy || refused) && !body.tools) {   // a refused Gemini key should not stop Jarvis when a free key works
     try { return await viaFree(body, keys); } catch (e) { last.msg += ' — free backup failed too: ' + e.message; }
   }
   const err = new Error(last.msg);
@@ -414,7 +415,21 @@ export async function generate(body, models = MODELS, { free = true } = {}) {
 }
 export const QUOTA = /quota|exceeded|resource.?exhausted|rate.?limit/i;
 export const QUOTA_TEXT = 'Your free Gemini allowance is used up for now. It refills every day at 1:30 pm India time. Add a free Groq or OpenRouter key in ⚙ so Jarvis keeps answering meanwhile.';
-export const errText = e => QUOTA.test(e.message) ? QUOTA_TEXT : /api key/i.test(e.message) ? 'That API key was refused. Check it in settings.'
+// Ask each service whether its key works, so a "key not valid" says which key, and a key pasted in the wrong box is caught.
+export async function checkKeys() {
+  const kinds = [
+    ['Gemini', st.key, /^AIza/, k => fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': k } })],
+    ['Groq', st.groq, /^gsk_/, k => fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + k } })],
+    ['OpenRouter', st.or, /^sk-or-/, k => fetch('https://openrouter.ai/api/v1/key', { headers: { Authorization: 'Bearer ' + k } })]];
+  const res = await Promise.all(kinds.filter(([, k]) => k).map(async ([name, k, , test]) => {
+    const other = kinds.find(([n, , shape]) => n !== name && shape.test(k));
+    if (other) return `${name} ✗ (that is a ${other[0]} key — wrong box)`;
+    try { const r = await test(k); return r.ok ? `${name} ✓` : r.status === 429 ? `${name} ✓ (allowance used up for now)` : `${name} ✗ (key not valid)`; }
+    catch (e) { return `${name} ? (could not connect)`; }
+  }));
+  return res.join(' · ') || 'No keys saved';
+}
+export const errText = e => QUOTA.test(e.message) ? QUOTA_TEXT : /api key/i.test(e.message) ? 'Google refused your Gemini key. Open ⚙ and tap Save: Jarvis will check which key is wrong.'
   : e.status === 503 ? 'Google\'s servers are busy right now. Try again in a minute.' : 'Error: ' + e.message;
 
 export async function ask(text, image, label) {
@@ -627,7 +642,8 @@ $('#gear').onclick = openSettings;
 $('#sheet').onsubmit = e => {
   e.preventDefault();
   Object.assign(st, { key: $('#key').value.trim(), voice: $('#voice').value, pc: $('#pc').value.trim(), lang: $('#lang').value, to: $('#to').value, lvoice: $('#lvoice').value, near: $('#near').value === '1', groq: $('#groq').value.trim(), or: $('#or').value.trim() });
-  save(); swapLabel(); $('#sheet').classList.remove('on'); setState('', 'Ready. Tap the reactor and speak');
+  save(); swapLabel(); $('#sheet').classList.remove('on'); setState('', 'Checking your keys…');
+  checkKeys().then(t => { setState('', t); if (t.includes('✗')) toast('Key problem: ' + t); });
 };
 
 function renderMem() {

@@ -1,6 +1,6 @@
 // live.js — Live conversation: a two-way voice call with Gemini Live, interruptible.
 // Same setup as the PC Jarvis (main.py): 16 kHz PCM up, 24 kHz PCM down, transcripts both ways.
-import { $, st, PERSONA, context, tools, setState, toast, setLiveChip, QUOTA, QUOTA_TEXT } from './app.js';
+import { $, st, PERSONA, context, tools, setState, toast, setLiveChip, QUOTA, errText } from './app.js';
 import { MIC, voiceGate } from './hear.js';
 
 const LIVE_MODEL = 'models/gemini-3.1-flash-live-preview';
@@ -69,7 +69,7 @@ Put anything worth reading on screen with show_panel or show_chart instead of re
     if (sc.turnComplete) turnDone = true;
   };
   ws.onclose = e => {
-    const why = QUOTA.test(e.reason) ? QUOTA_TEXT : !ready ? `Live mode could not start${e.reason ? ': ' + e.reason : ''}.` : e.code === 1000 ? 'Live call ended.' : `Live call dropped${e.reason ? ': ' + e.reason : ''}.`;
+    const why = QUOTA.test(e.reason) || /api key/i.test(e.reason) ? errText({ message: e.reason }) : !ready ? `Live mode could not start${e.reason ? ': ' + e.reason : ''}.` : e.code === 1000 ? 'Live call ended.' : `Live call dropped${e.reason ? ': ' + e.reason : ''}.`;
     if (on) { stop(); setState('', why); }
   };
   ws.onerror = () => {};
