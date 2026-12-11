@@ -502,8 +502,8 @@ const SCRIPTS = [[/[\u0B80-\u0BFF]/, 'ta-IN'], [/[\u0900-\u097F]/, 'hi-IN'], [/[
   [/[\u0D00-\u0D7F]/, 'ml-IN'], [/[\u0980-\u09FF]/, 'bn-IN'], [/[\u0A80-\u0AFF]/, 'gu-IN'], [/[\u0A00-\u0A7F]/, 'pa-IN'], [/[\u0600-\u06FF]/, 'ur-IN']];
 export const scriptLang = t => (SCRIPTS.find(([re]) => re.test(t)) || [])[1] || '';
 const warned = {};
-export function speak(text, lang) {
-  if (!('speechSynthesis' in window) || !text) return after();
+// The voice choice shared by chat replies and the interpreter: the voice picked in settings when it fits the language, else one that does.
+export function utter(text, lang) {
   lang ||= scriptLang(text);
   if (lang && !speechSynthesis.getVoices().some(v => v.lang.toLowerCase().startsWith(lang.slice(0, 2))) && !warned[lang]) {
     warned[lang] = 1; toast(`No ${LANGS[lang] || lang} voice on this phone. Install it: Android Settings → Text-to-speech → Speech Services by Google → Install voice data.`);
@@ -514,7 +514,12 @@ export function speak(text, lang) {
   const mine = vs.find(v => v.name === st.voice);
   u.voice = mine && (!lang || mine.lang.toLowerCase().startsWith(want)) ? mine : vs.find(v => v.lang.toLowerCase().startsWith(want)) || mine || null;
   if (lang) u.lang = lang;
-  u.rate = 1.05; u.onend = u.onerror = after;
+  u.rate = 1.05;
+  return u;
+}
+export function speak(text, lang) {
+  if (!('speechSynthesis' in window) || !text) return after();
+  const u = utter(text, lang); u.onend = u.onerror = after;
   setState('speaking', 'Speaking…'); speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 const idle = () => st.wake ? 'Say “Hey Jarvis”' : 'Tap the reactor and speak';

@@ -1,5 +1,5 @@
 // interp.js — Live interpreter: phone flat between two people; the top half faces the other person.
-import { esc, st, toast, generate, overlay, LANGS, LITE_FIRST, errText, save } from './app.js';
+import { esc, st, toast, generate, overlay, LANGS, LITE_FIRST, errText, save, utter, scriptLang } from './app.js';
 import { record, recording, stopRecording } from './hear.js';
 import { addCmd } from './home.js';
 
@@ -21,9 +21,7 @@ export async function translate(text, from, to) {
 
 function say(text, lang) {
   if (!('speechSynthesis' in window)) return;
-  const u = new SpeechSynthesisUtterance(text); u.lang = lang;
-  u.voice = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase())) || null;
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
+  speechSynthesis.cancel(); speechSynthesis.speak(utter(text, scriptLang(text) || lang));   // the script in the text beats the dropdown
 }
 
 // Either person taps and speaks in any language. Gemini hears which language it is: my language goes to theirs,
