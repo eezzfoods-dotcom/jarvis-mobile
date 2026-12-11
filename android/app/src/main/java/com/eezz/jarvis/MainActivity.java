@@ -193,6 +193,10 @@ public class MainActivity extends Activity {
             if (!trusted) return;
             MsgService.prefs(MainActivity.this).edit().putString("readMode", readMode).putString("findCode", findCode == null ? "" : findCode.trim()).apply();
         }
+        /** What the car needs to answer on its own: keys, remembered facts, home area. Stays on the phone. */
+        @JavascriptInterface public void setCar(String json) {
+            if (trusted) MsgService.prefs(MainActivity.this).edit().putString("car", json).apply();
+        }
         @JavascriptInterface public void testRing() { if (trusted) MsgService.Ringer.ring(MainActivity.this); }
         @JavascriptInterface public void stopRing() { MsgService.Ringer.stop(); }
 

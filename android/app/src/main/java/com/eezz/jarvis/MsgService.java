@@ -99,9 +99,13 @@ public class MsgService extends NotificationListenerService {
 
     void say(String text) {
         if (!ttsReady) return;
-        tts.setLanguage(text.matches("(?s).*[\\u0B80-\\u0BFF].*") ? Locale.forLanguageTag("ta-IN")
-            : text.matches("(?s).*[\\u0900-\\u097F].*") ? Locale.forLanguageTag("hi-IN") : Locale.forLanguageTag("en-IN"));
+        tts.setLanguage(langOf(text));
         tts.speak(text, TextToSpeech.QUEUE_ADD, null, "msg" + System.nanoTime());
+    }
+
+    /** Pick the voice by the script the text is written in. */
+    static Locale langOf(String text) {
+        return Locale.forLanguageTag(text.matches("(?s).*[\\u0B80-\\u0BFF].*") ? "ta-IN" : text.matches("(?s).*[\\u0900-\\u097F].*") ? "hi-IN" : "en-IN");
     }
 
     static String json() {

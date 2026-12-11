@@ -49,6 +49,9 @@ export function save() {
     localStorage.setItem('jm.history', JSON.stringify(hist.slice(-16)));
     localStorage.setItem('jm.memory', JSON.stringify(mem));
     localStorage.setItem('jm.reminders', JSON.stringify(rems.slice(-200)));
+    // The car screen (Android Auto) answers without this page, so it gets its own copy of what it needs.
+    NATIVE?.setCar?.(JSON.stringify({ key: st.key || '', groq: st.groq || '', facts: mem.map(m => m.fact).slice(-30),
+      place: load('jm.wx', null)?.place || '' }));
   } catch (e) {}
 }
 
