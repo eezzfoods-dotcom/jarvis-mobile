@@ -454,7 +454,10 @@ export async function checkKeys() {
 }
 export const errText = e => /free backup failed too: /.test(e.message) ? 'Gemini is used up and the free backup failed too: ' + e.message.split('free backup failed too: ')[1].slice(0, 160)
   : QUOTA.test(e.message) ? QUOTA_TEXT : /api key/i.test(e.message) ? 'Google refused your Gemini key. Open ⚙ and tap Save: Jarvis will check which key is wrong.'
-  : e.status === 503 ? 'Google\'s servers are busy right now. Try again in a minute.' : 'Error: ' + e.message;
+  : e.status === 503 ? 'Google\'s servers are busy right now. Try again in a minute.'
+  : e.slow ? 'That took too long: the servers are slow right now. Please ask again.' : 'Error: ' + e.message;
+let asking = 0;   // each question's number; a late answer to an older question is dropped
+const SLOW_MS = 45000;
 
 export async function ask(text, image, label) {
   const images = (Array.isArray(image) ? image : [image]).filter(Boolean);
@@ -462,27 +465,32 @@ export async function ask(text, image, label) {
   if (live?.on && !images.length) { live.sendText(text); return; }
   $('#said').textContent = label || (text ? '“' + text + '”' : '');
   setState('thinking', 'Thinking…'); const t0 = performance.now(); delete $('#said').dataset.via;
+  $('#reply').textContent = '';   // the old answer would look like the answer to this question
+  const my = ++asking;
   const parts = [{ text: text || 'What am I looking at? Identify it and give the most useful details.' }];
   for (const im of images) parts.push({ inline_data: { mime_type: im.type, data: im.data } });
   const body = { system_instruction: { parts: [{ text: PERSONA + '\n' + context() + '\n' + TEXT_RULES + (st.tr ? '\n' + translateRules() : '') }] },
     contents: [...hist.slice(-12), { role: 'user', parts }] };
   body.system_instruction.parts[0].text += ext.rules.map(r => '\n' + r).join('');
   try {
-    let data;
-    try { data = await generate({ ...body, tools: [{ google_search: {} }] }); }
-    catch (e) { if ([400, 429, 503].includes(e.status)) data = await generate(body); else throw e; }  // search quota/limits → answer without it
+    const data = await Promise.race([
+      generate({ ...body, tools: [{ google_search: {} }] })
+        .catch(e => { if ([400, 429, 503].includes(e.status)) return generate(body); throw e; }),  // search quota/limits → answer without it
+      new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('timeout'), { slow: true })), SLOW_MS))]);
+    if (my !== asking) return;
     const cand = data.candidates?.[0];
     let heard = '';
     const raw = (cand?.content?.parts || []).map(p => p.text || '').join('');
     const reply = raw.replace(/^\s*HEARD:\s*(.*)$/m, (_, h) => { heard = h.trim(); return ''; }).trim() || 'I have nothing on that, I am afraid.';
     if (heard) $('#said').textContent = '“' + heard + '”';
+    else if (label === '🎤 …') $('#said').textContent = '';
     else if (/^\s*HEARD:\s*$/m.test(raw) && reply === 'I have nothing on that, I am afraid.') { setState('', 'Only background sound — ' + idle()); if (st.wake) setTimeout(wakeListen, 400); return; }
     const sources = (cand?.groundingMetadata?.groundingChunks || []).map(c => c.web).filter(w => w && /^https?:/.test(w.uri)).slice(0, 5);
     hist.push({ role: 'user', parts: [{ text: heard || parts[0].text }] }, { role: 'model', parts: [{ text: reply }] });
     save();
     show(parse(reply), sources);
     $('#said').dataset.via = `${data.via === 'groq' ? 'Groq' : data.via === 'openrouter' ? 'OpenRouter' : data.via || ''} · ${((performance.now() - t0) / 1000).toFixed(1)} s`;
-  } catch (e) { setState('', errText(e)); if (st.wake) setTimeout(wakeListen, 1500); }
+  } catch (e) { if (my !== asking) return; setState('', errText(e)); if (st.wake) setTimeout(wakeListen, 1500); }
 }
 
 // Show a reply that did not come from ask() (e.g. meeting notes), and keep it for follow-up questions.
