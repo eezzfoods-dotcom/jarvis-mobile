@@ -63,6 +63,13 @@ async function toMessages(body, groqKey, news) {
   return msgs;
 }
 
+// "Please try again in 7.5s" / "in 1m2s" from a per-minute limit → milliseconds to wait (only short waits).
+export function waitFor(msg) {
+  const m = /try again in (?:(\d+)m)?([\d.]+)s/i.exec(msg || '');
+  const ms = m ? ((+m[1] || 0) * 60 + parseFloat(m[2])) * 1000 + 500 : 0;
+  return ms > 0 && ms <= 20000 ? ms : 0;
+}
+
 export async function freeGenerate(body, keys, news = '') {
   const tried = [];
   let msgs = null;
@@ -73,9 +80,12 @@ export async function freeGenerate(body, keys, news = '') {
       msgs ||= await toMessages(body, keys.groq, news);
       const img = msgs.some(m => Array.isArray(m.content));
       for (const model of pick(await models(name, key), P[name].prefer, img)) {
-        const r = await fetch(P[name].base + '/chat/completions', {
+        const send = () => fetch(P[name].base + '/chat/completions', {
           method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
           body: JSON.stringify({ model, messages: msgs, temperature: .6, max_tokens: 2048 }) });
+        let r = await send();
+        const wait = r.status === 429 ? waitFor(await r.clone().text()) : 0;
+        if (wait) { await new Promise(ok => setTimeout(ok, wait)); r = await send(); }
         if (!r.ok) { const e = await fail(r); tried.push(`${name}: ${e.message}`); if (e.status === 401) break; continue; }
         let text = (await r.json()).choices?.[0]?.message?.content || '';
         text = text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();                 // some free models write out their reasoning

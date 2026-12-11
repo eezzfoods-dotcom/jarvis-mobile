@@ -7,6 +7,10 @@ import { addCmd } from './home.js';
 const EVERY_MS = 10 * 60e3;
 const hm = m => `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, '0')}m`;
 const mins = t => { const [h, m] = (t || '').split(':').map(Number); return h * 60 + m; };
+// Page text without "15h ago"-style times (they change every hour and would make every page look new), squeezed and capped,
+// so a page costs a few thousand tokens, not twenty thousand.
+export const squeeze = t => (t || '').replace(/\b\d+\s*(?:s|secs?|m|mins?|h|hrs?|hours?|d|days?|w|weeks?|mo|months?|y|years?)\s+ago\b|\bjust now\b/gi, '')
+  .replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim().slice(0, 8000);
 const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; };
 
 // One day's break total, counting an open break up to now when the day is today.
@@ -46,9 +50,10 @@ export function pick(links, root, max = 12) {
     const key = href.replace(/\/$/, '');
     if (seen.has(key) || RISKY.test(href + ' ' + label)) continue;
     let where = href; try { const x = new URL(href); where = x.pathname + x.search + x.hash; } catch (e) {}   // not the host: "darwINBOX"
-    seen.add(key); out.push({ href, score: USEFUL.test(where + ' ' + label) ? 1 : 0 });
+    seen.add(key); out.push({ href, where: where + ' ' + label, score: USEFUL.test(where + ' ' + label) ? 1 : 0 });
   }
-  const good = out.filter(l => l.score);
+  const first = /attendance|break|timesheet|clock|punch/i;   // breaks matter most: read them first
+  const good = out.filter(l => l.score).sort((a, b) => first.test(b.where) - first.test(a.where));
   return (good.length ? good : out.slice(0, 8)).slice(0, max).map(l => l.href);
 }
 // Native hands back "__LOGIN__", "__NOURL__", or JSON {text, links}.
@@ -95,7 +100,8 @@ if (NATIVE?.darwinRead) {
 
   // Returns false when Darwinbox has logged the user out (no point reading the other pages).
   async function use(url, text) {
-    if (!text.trim()) return;
+    text = squeeze(text);
+    if (!text) return;
     const prev = data.pages[url], h = hash(text);
     if (prev && prev.hash === h) return;   // unchanged page: no Gemini call
     const res = await generate({ contents: [{ role: 'user', parts: [{ text:
@@ -136,18 +142,20 @@ ${text}` }] }] }, LITE_FIRST);
       else {
         const list = pick(home.links, root);
         todo = list.length + 1; done = 1;
-        await use(root, home.text); draw();
+        try { await use(root, home.text); } catch (e) { data.note = errText(e); }
+        draw();
         for (const u of list) {
           const pg = unpack(await read(u));
           if (pg.flag === '__LOGIN__') { data.note = 'Darwinbox logged you out: tap "Log in again"'; break; }
-          await use(u, pg.text); done++; draw();
+          try { await use(u, pg.text); } catch (e) { data.note = errText(e); }   // one page failing must not stop the rest
+          done++; draw();
         }
         data.t = Date.now();
       }
       if (data.note && loud) toast(data.note);
     } catch (e) { data.note = errText(e); if (loud) toast(data.note); }
     busy = false; keep(); draw();
-    return !data.note;
+    return !/logged you out/.test(data.note) && !!data.t;   // something was read, even if a page failed
   }
 
   function setup() {
@@ -192,4 +200,4 @@ ${text}` }] }] }, LITE_FIRST);
   setInterval(() => { if (!document.hidden && Date.now() - data.t >= EVERY_MS) check(false); }, 60e3);
   if (st.dbDomain && Date.now() - data.t >= EVERY_MS) setTimeout(() => check(false), 5000);
 }
-window.__darwin = { total, parsePage, merge, fresh, pick, unpack };
+window.__darwin = { total, parsePage, merge, fresh, pick, unpack, squeeze };
