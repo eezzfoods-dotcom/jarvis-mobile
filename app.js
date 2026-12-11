@@ -387,8 +387,20 @@ export const LITE_FIRST = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'ge
 // Gemini 3 models think before every reply unless told not to; for a phone assistant speed matters more.
 // After Gemini says its allowance is used up, go straight to the free backups for a while instead of asking it again.
 let geminiRestUntil = 0, toldFree = false;
+// The backups can't search the web, so the Android app hands them today's headlines (cached 15 min).
+// shortcut: in Chrome (no app) there are no headlines — Google News blocks pages from reading it directly.
+let newsCache = { t: 0, text: '' };
+function headlines() {
+  if (!NATIVE?.news) return Promise.resolve('');
+  if (Date.now() - newsCache.t < 15 * 60e3) return Promise.resolve(newsCache.text);
+  return new Promise(done => {
+    const id = 'news' + Date.now(), quit = setTimeout(() => done(''), 5000);
+    onNative(id, (type, text) => { clearTimeout(quit); if (text) newsCache = { t: Date.now(), text }; done(text || ''); });
+    NATIVE.news(id);
+  });
+}
 async function viaFree(body, keys) {
-  const d = await freeGenerate(body, keys);
+  const d = await freeGenerate(body, keys, await headlines());
   if (!toldFree) { toldFree = true; toast(`Gemini allowance used up: answering with free ${d.via === 'groq' ? 'Groq' : 'OpenRouter'}`); }
   return d;
 }

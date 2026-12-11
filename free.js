@@ -41,10 +41,11 @@ async function transcribe(key, audio) {
 }
 
 // Gemini request → OpenAI messages. Voice is turned into text with Groq's Whisper (the other services cannot hear).
-async function toMessages(body, groqKey) {
+async function toMessages(body, groqKey, news) {
   const msgs = [];
   const sys = (body.system_instruction?.parts || []).map(p => p.text).join('\n');
-  msgs.push({ role: 'system', content: (sys || 'You are a helpful assistant.') + NOTE });
+  msgs.push({ role: 'system', content: (sys || 'You are a helpful assistant.') + NOTE
+    + (news ? `\nLive headlines fetched just now from Google News India — use them for news questions:\n${news}` : '') });
   for (const c of body.contents || []) {
     const content = [];
     for (const p of c.parts || []) {
@@ -62,14 +63,14 @@ async function toMessages(body, groqKey) {
   return msgs;
 }
 
-export async function freeGenerate(body, keys) {
+export async function freeGenerate(body, keys, news = '') {
   const tried = [];
   let msgs = null;
   for (const name of ['groq', 'openrouter']) {
     const key = keys[name];
     if (!key) continue;
     try {
-      msgs ||= await toMessages(body, keys.groq);
+      msgs ||= await toMessages(body, keys.groq, news);
       const img = msgs.some(m => Array.isArray(m.content));
       for (const model of pick(await models(name, key), P[name].prefer, img)) {
         const r = await fetch(P[name].base + '/chat/completions', {

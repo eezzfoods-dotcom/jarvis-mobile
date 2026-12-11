@@ -215,7 +215,9 @@ public class CarService extends MediaBrowserService {
             catch (Exception e) { err = e.getMessage(); }
         }
         if (!groq.isEmpty()) {
-            String a = groq(groq, sys + " You can't search the web right now; for live news or weather, say you can't check right now.", q);
+            String news = headlines();
+            String a = groq(groq, sys + " You can't search the web right now; for live information you don't have, say you can't check right now."
+                + (news.isEmpty() ? "" : " Live headlines fetched just now from Google News India: \n" + news), q);
             if (a != null) return a;
         }
         throw new Exception(err.isEmpty() ? "Gemini is used up for now and there is no working backup." : err);
@@ -267,6 +269,22 @@ public class CarService extends MediaBrowserService {
             if (!a.isEmpty()) return a;
         }
         return null;
+    }
+
+    /** Today's top headlines from Google News India, one per line. Needs no key; used when the backup (no web search) answers. */
+    static String headlines() {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL("https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en").openConnection();
+            c.setConnectTimeout(5000); c.setReadTimeout(8000);
+            StringBuilder xml = new StringBuilder();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+                for (String line; (line = r.readLine()) != null; ) xml.append(line).append('\n');
+            }
+            StringBuilder out = new StringBuilder();
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("<item>.*?<title>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</title>", java.util.regex.Pattern.DOTALL).matcher(xml);
+            for (int n = 0; n < 12 && m.find(); n++) out.append("- ").append(m.group(1).replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">")).append('\n');
+            return out.toString().trim();
+        } catch (Exception e) { return ""; }
     }
 
     static JSONObject msg(String role, String text) throws Exception {

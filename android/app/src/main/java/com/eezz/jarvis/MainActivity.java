@@ -197,6 +197,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void setCar(String json) {
             if (trusted) MsgService.prefs(MainActivity.this).edit().putString("car", json).apply();
         }
+        /** Today's headlines for the free backup, which can't search the web. Fixed source, so the page can't fetch anything else. */
+        @JavascriptInterface public void news(String id) {
+            if (!trusted) return;
+            new Thread(() -> emit(id, "news", JSONObject.quote(CarService.headlines()))).start();
+        }
         @JavascriptInterface public void testRing() { if (trusted) MsgService.Ringer.ring(MainActivity.this); }
         @JavascriptInterface public void stopRing() { MsgService.Ringer.stop(); }
 
