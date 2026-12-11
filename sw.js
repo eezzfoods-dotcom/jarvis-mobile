@@ -1,5 +1,5 @@
 // Keeps the app shell on the phone so it opens instantly and offline; API calls always go to the network.
-const CACHE = 'jarvis-v35';
+const CACHE = 'jarvis-v36';
 const SHELL = ['./', 'index.html', 'app.js', 'home.js', 'live.js', 'scan.js', 'hear.js', 'free.js', 'biz.js', 'watch.js', 'meet.js', 'interp.js', 'vault.js', 'play.js', 'msgs.js', 'darwin.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
