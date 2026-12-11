@@ -36,7 +36,7 @@ export function duration(v) {
 // times come in that order: 1 = in only, 2 = in and out, 5 or more = in, out, break, final, total.
 export function parseAttendance(text, upto = today()) {
   // The full table has a "Break Duration" header; the phone layout may drop headers but still has dated rows with times.
-  if (!/Break Duration/i.test(text || '') && !/\b\d{2}\/\d{2}\/\d{4}\b[^\n]*\n?[^\n]*\b\d{1,2}:\d{2}:\d{2}\b/.test(text || '')) return [];
+  if (!/Break Duration/i.test(text || '') && !/\b\d{2}\/\d{2}\/\d{4}\b[\s\S]{0,80}?\b\d{1,2}:\d{2}:\d{2}\b/.test(text || '')) return [];
   const parts = text.split(/\b(\d{2}\/\d{2}\/\d{4})\b/), days = [], hhmm = t => t ? t.replace(/:\d{2}$/, '').padStart(5, '0') : null;
   for (let i = 1; i < parts.length; i += 2) {
     const [dd, mm, yy] = parts[i].split('/'), date = `${yy}-${mm}-${dd}`;
