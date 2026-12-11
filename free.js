@@ -73,6 +73,14 @@ export function waitFor(msg) {
   return ms > 0 && ms <= 20000 ? ms : 0;
 }
 
+// What Whisper heard in the last voice message ('' = only noise), or null when the question was typed.
+export function transcript(msgs) {
+  const u = [...msgs].reverse().find(m => m.role === 'user');
+  const t = typeof u?.content === 'string' ? u.content : (u?.content || []).map(x => x.text || '').join('\n');
+  const h = /transcribed\): ([\s\S]*)$/.exec(t);
+  return h ? h[1].trim() : null;
+}
+
 // The user's question inside the messages: typed text, or what Whisper heard. Long texts (documents, Darwinbox pages) aren't questions.
 export function question(msgs) {
   const u = [...msgs].reverse().find(m => m.role === 'user');
@@ -94,6 +102,8 @@ export async function freeGenerate(body, keys, news = '', search = null) {
         const q = search && question(msgs), found = q && await search(q).catch(() => '');
         if (found) msgs[0].content += `\nGoogle News search results for "${q}", fetched just now (newest first). Use them for current events, match schedules, scores and results:\n${found}`;
       }
+      const heard = transcript(msgs);
+      if (heard === '') return { candidates: [{ content: { parts: [{ text: 'HEARD:' }] } }], via: name };   // only noise: the app says so, no model asked
       const img = msgs.some(m => Array.isArray(m.content));
       for (const model of pick(await models(name, key), P[name].prefer, img)) {
         const send = () => fetch(P[name].base + '/chat/completions', {
@@ -106,6 +116,8 @@ export async function freeGenerate(body, keys, news = '', search = null) {
         let text = (await r.json()).choices?.[0]?.message?.content || '';
         text = text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();                 // some free models write out their reasoning
         if (body.generationConfig?.responseMimeType === 'application/json') text = text.replace(/^```(?:json)?\s*|\s*```$/g, '');
+        if (!text.replace(/^\s*HEARD:.*$/m, '').trim()) { tried.push(`${name} ${model}: empty answer`); continue; }   // try the next model
+        if (heard && !/^\s*HEARD:/m.test(text)) text = `HEARD: ${heard}\n${text}`;   // show what Whisper heard
         return { candidates: [{ content: { parts: [{ text }] } }], via: name };
       }
     } catch (e) { tried.push(`${name}: ${e.message}`); }
