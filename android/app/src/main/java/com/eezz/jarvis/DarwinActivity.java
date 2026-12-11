@@ -38,6 +38,9 @@ public class DarwinActivity extends Activity {
         + "for(var i=0;i<els.length;i++){var e=els[i],l=[e.getAttribute('mattooltip'),e.getAttribute('title'),e.getAttribute('aria-label'),e.getAttribute('ng-reflect-message')].join(' ');"
         + "if(/list|table/i.test(l)&&!/request|apply|delete|remove|approve|reject|cancel|submit/i.test(l)&&!(e.innerText||'').trim()){e.click();return 'clicked';}}return 'none';})()";
 
+    /** Darwinbox's phone layout drops table columns such as "Break Duration": ask for the computer layout, in both the login screen and the reader (same browser, same session). */
+    static final String DESKTOP = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
     /** Only Darwinbox's own sites. shortcut: companies on a custom domain aren't covered; add theirs here if needed. */
     static boolean darwinbox(Uri u) {
         return u != null && "https".equals(u.getScheme()) && u.getHost() != null
@@ -91,6 +94,11 @@ public class DarwinActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setUserAgentString(DESKTOP);
+        s.setUseWideViewPort(true);        // computer layout, zoomed to fit; pinch to zoom
+        s.setLoadWithOverviewMode(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
         CookieManager.getInstance().setAcceptCookie(true);
         web.setWebViewClient(new WebViewClient() {
             // Company sign-in may pass through Google or Microsoft: any https page may load here, nothing else.

@@ -95,7 +95,7 @@ if (NATIVE?.darwinRead) {
     ov.body.innerHTML = `<p><small>${busy ? `Reading your Darwinbox… ${done} of ${todo} pages` : data.t ? 'Checked ' + new Date(data.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Not checked yet'}${data.note ? ' · ' + esc(data.note) : ''}</small></p>
       ${days ? `<h3>Breaks</h3><table><tr><th>Day</th><th>Breaks</th><th>Total</th></tr>${days}</table>` : ''}
       ${pages.map(([u, p]) => `<div class="frame" style="padding:10px;margin:8px 0"><h3>${esc(p.title)}</h3>
-        ${p.summary ? `<p>${esc(p.summary)}</p>` : ''}${p.items.length ? `<ul>${p.items.slice(0, 10).map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}</div>`).join('')
+        ${p.summary ? `<p>${esc(p.summary)}</p>` : ''}${p.raw ? `<details><summary><small>What Jarvis read</small></summary><pre style="white-space:pre-wrap;font-size:11px;max-height:50vh;overflow:auto">${esc(p.raw)}</pre></details>` : ''}${p.items.length ? `<ul>${p.items.slice(0, 10).map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}</div>`).join('')
         || '<p>Nothing read yet.</p>'}
       <button class="go" id="dbNow">↻ Check now</button> <button class="go" id="dbSetup">Log in again</button>`;
     $('#dbNow').onclick = () => check(true);
@@ -113,7 +113,7 @@ if (NATIVE?.darwinRead) {
     text = squeeze(text);
     if (!text) return;
     const prev = data.pages[url], h = hash(text);
-    if (prev && prev.hash === h) return;   // unchanged page: no Gemini call
+    if (prev && prev.hash === h) { prev.raw = text; return; }   // unchanged page: no Gemini call
     const res = await generate({ contents: [{ role: 'user', parts: [{ text:
 `Below is the text of a page from the user's own Darwinbox (their company's HR app). Today is ${today()}.
 ${data.me ? `The user is ${data.me}.` : 'The user is the logged-in employee (their name is usually on the profile card or menu).'}
@@ -126,14 +126,14 @@ Reply with only JSON:
  "summary": "one or two sentences on what matters to the user here; empty if nothing on the page is about them",
  "items": ["each separate thing about the user, one short line each, newest first, at most 20; [] if nothing"],
  "days": [only if the page shows the user's attendance, one entry per day: {"date":"YYYY-MM-DD","in":"HH:MM or null","out":"HH:MM or null","break":"that day's total break duration as shown (Break Duration column), e.g. 00:45, or null","breaks":[{"start":"HH:MM","end":"HH:MM or null if still on break"}] or [] if only the duration is shown}]}
-Dates on Darwinbox are written DD/MM/YYYY.
+Dates on Darwinbox are written DD/MM/YYYY. If a day has no Break Duration but shows both Total Work Duration and Final Work Duration, its break is Total minus Final.
 Use 24-hour times. Write items the same way each time so they can be compared.
 
 ${text}` }] }] }, LITE_FIRST);
     const p = parsePage((res.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join(''));
     const nw = fresh(prev?.items, p.items);
     if (p.me && !data.me) data.me = p.me;
-    data.pages[url] = { ...p, hash: h, t: Date.now() };
+    data.pages[url] = { ...p, hash: h, t: Date.now(), raw: text };   // raw: shown under "What Jarvis read", stays on the phone
     if (p.days.length) data.days = merge(data.days, p.days);
     if (nw.length) {
       addCard(card('', `<h2>🆕 Darwinbox · ${esc(p.title)}</h2><ul>${nw.slice(0, 8).map(i => `<li>${esc(i)}</li>`).join('')}</ul>`));

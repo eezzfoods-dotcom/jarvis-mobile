@@ -295,6 +295,8 @@ public class MainActivity extends Activity {
             dbWeb = new WebView(this);
             dbWeb.getSettings().setJavaScriptEnabled(true);
             dbWeb.getSettings().setDomStorageEnabled(true);
+            dbWeb.getSettings().setUserAgentString(DarwinActivity.DESKTOP);
+            dbWeb.getSettings().setUseWideViewPort(true);
             dbWeb.setWebViewClient(new WebViewClient() {
                 @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !"https".equals(r.getUrl().getScheme()); }
             });
