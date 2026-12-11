@@ -27,7 +27,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 - Feature modules: `biz.js`, `watch.js` (watchlist), `meet.js` (meeting notes), `interp.js` (interpreter), `vault.js` (visual memory), `play.js` (tutor and story), `scan.js`, `home.js` (weather and briefing).
 
 ## Android app (`android/`)
-- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 1.5 (versionCode 6).
+- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 1.6 (versionCode 7).
 - `MainActivity`: a WebView that loads the live site, with the `JarvisNative` bridge (Spotify play, media keys, open intents, TTS and speech recognition, messages, ringer).
 - `MsgService`: NotificationListener for WhatsApp and SMS. Handles reading aloud, replies and the find-my-phone ring.
 - Build:
