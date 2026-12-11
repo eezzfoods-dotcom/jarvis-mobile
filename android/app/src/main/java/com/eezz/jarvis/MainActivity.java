@@ -208,19 +208,20 @@ public class MainActivity extends Activity {
         /** Darwinbox: open the company's login inside Jarvis (DarwinActivity). domain like "acme.darwinbox.in". */
         @JavascriptInterface public boolean darwinOpen(String domain) {
             if (!trusted || domain == null) return false;
-            Uri u = Uri.parse("https://" + domain.trim().replaceFirst("(?i)^https?://", "").replaceFirst("/.*$", ""));
+            // The one link the user gives is where Jarvis starts; it finds the other pages from there.
+            Uri u = Uri.parse("https://" + domain.trim().replaceFirst("(?i)^https?://", ""));
             if (!DarwinActivity.darwinbox(u)) return false;
-            Uri saved = Uri.parse(MsgService.prefs(MainActivity.this).getString("dbUrl", ""));
-            String url = DarwinActivity.darwinbox(saved) && u.getHost().equalsIgnoreCase(saved.getHost()) ? saved.toString() : u.toString();
-            startActivity(new Intent(MainActivity.this, DarwinActivity.class).putExtra("url", url));
+            DarwinActivity.savePages(MainActivity.this, java.util.Collections.singletonList(u.toString()));
+            startActivity(new Intent(MainActivity.this, DarwinActivity.class).putExtra("url", u.toString()));
             return true;
         }
-        /** Reread the chosen Darwinbox page; emits its text, "__LOGIN__" when logged out, "__NOURL__" before setup. */
-        @JavascriptInterface public void darwinRead(String id) { if (trusted) runOnUiThread(() -> readDarwin(id)); }
+        @JavascriptInterface public String darwinPages() { return trusted ? new JSONArray(DarwinActivity.pages(MainActivity.this)).toString() : "[]"; }
+        /** Read a page of the user's Darwinbox; emits {text, links} as JSON text, or "__LOGIN__" when logged out. */
+        @JavascriptInterface public void darwinRead(String id, String url) { if (trusted) runOnUiThread(() -> readDarwin(id, url)); }
         /** Forget the page and the login (clears the in-app browser's cookies; Jarvis itself keeps its data in storage, not cookies). */
         @JavascriptInterface public void darwinForget() {
             if (!trusted) return;
-            MsgService.prefs(MainActivity.this).edit().remove("dbUrl").apply();
+            MsgService.prefs(MainActivity.this).edit().remove("dbUrl").remove("dbUrls").apply();
             android.webkit.CookieManager.getInstance().removeAllCookies(null);
         }
         @JavascriptInterface public void testRing() { if (trusted) MsgService.Ringer.ring(MainActivity.this); }
@@ -285,9 +286,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void ttsStop() { if (ttsReady) tts.stop(); }
     }
 
-    void readDarwin(String id) {
-        String url = MsgService.prefs(this).getString("dbUrl", "");
-        if (!DarwinActivity.darwinbox(Uri.parse(url))) { emit(id, "text", JSONObject.quote("__NOURL__")); return; }
+    void readDarwin(String id, String url) {
+        // Only pages on the user's own Darwinbox (the host of the link they gave).
+        List<String> mine = DarwinActivity.pages(this);
+        Uri want = Uri.parse(url == null ? "" : url);
+        if (mine.isEmpty() || !DarwinActivity.darwinbox(want) || !want.getHost().equalsIgnoreCase(Uri.parse(mine.get(0)).getHost())) { emit(id, "text", JSONObject.quote("__NOURL__")); return; }
         if (dbWeb == null) {
             dbWeb = new WebView(this);
             dbWeb.getSettings().setJavaScriptEnabled(true);

@@ -24,7 +24,10 @@ import android.widget.Toast;
  */
 public class DarwinActivity extends Activity {
     /** Reads the page as plain text, or says the login page is showing. Shared with the background reader. */
-    static final String GRAB = "(function(){return document.querySelector('input[type=password]')?'__LOGIN__':(document.body?document.body.innerText:'').slice(0,20000)})()";
+    static final String GRAB = "(function(){if(document.querySelector('input[type=password]'))return '__LOGIN__';"
+        + "var h=location.host,seen={},links=[];document.querySelectorAll('a[href]').forEach(function(a){"
+        + "if(a.host===h&&!seen[a.href]&&links.length<300){seen[a.href]=1;links.push([a.href,(a.innerText||a.title||'').trim().slice(0,60)]);}});"
+        + "return JSON.stringify({text:(document.body?document.body.innerText:'').slice(0,20000),links:links});})()";
 
     /** Only Darwinbox's own sites. shortcut: companies on a custom domain aren't covered; add theirs here if needed. */
     static boolean darwinbox(Uri u) {
@@ -33,6 +36,21 @@ public class DarwinActivity extends Activity {
     }
 
     WebView web;
+
+    /** The Darwinbox pages Jarvis rereads (newest last). The first version kept one page under "dbUrl". */
+    static java.util.List<String> pages(android.content.Context c) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(MsgService.prefs(c).getString("dbUrls", "[]"));
+            for (int i = 0; i < a.length(); i++) out.add(a.getString(i));
+        } catch (Exception ignored) {}
+        String old = MsgService.prefs(c).getString("dbUrl", "");
+        if (!old.isEmpty() && !out.contains(old)) out.add(0, old);
+        return out;
+    }
+    static void savePages(android.content.Context c, java.util.List<String> list) {
+        MsgService.prefs(c).edit().remove("dbUrl").putString("dbUrls", new org.json.JSONArray(list).toString()).apply();
+    }
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -43,11 +61,11 @@ public class DarwinActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackgroundColor(0xFF05080D);
         TextView hint = new TextView(this);
-        hint.setText("1. Log in to Darwinbox.  2. Open the page that shows your attendance and breaks.  3. Tap the button.");
+        hint.setText("Log in to Darwinbox as usual, then tap the button. Jarvis finds and reads your pages by itself.");
         hint.setTextColor(0xFFCFEFFF);
         hint.setPadding(24, 16, 24, 8);
         Button use = new Button(this);
-        use.setText("✓ Use this page for Jarvis");
+        use.setText("✓ Done: I'm logged in");
         box.addView(hint);
         box.addView(use);
         web = new WebView(this);
@@ -73,18 +91,13 @@ public class DarwinActivity extends Activity {
         });
         web.loadUrl(start.toString());
 
-        use.setOnClickListener(b -> {
-            Uri here = Uri.parse(web.getUrl() == null ? "" : web.getUrl());
-            if (!darwinbox(here)) { Toast.makeText(this, "Open a Darwinbox page first", Toast.LENGTH_SHORT).show(); return; }
-            web.evaluateJavascript(GRAB, text -> {
-                if (text != null && text.contains("__LOGIN__")) { Toast.makeText(this, "Log in first", Toast.LENGTH_SHORT).show(); return; }
-                MsgService.prefs(this).edit().putString("dbUrl", here.toString()).apply();
-                CookieManager.getInstance().flush();
-                MainActivity a = MainActivity.live;
-                if (a != null) a.emit("darwin", "text", text == null ? "\"\"" : text);   // text is already a JSON string
-                finish();
-            });
-        });
+        use.setOnClickListener(b -> web.evaluateJavascript(GRAB, text -> {
+            if (text == null || text.contains("__LOGIN__")) { Toast.makeText(this, "Log in first", Toast.LENGTH_SHORT).show(); return; }
+            CookieManager.getInstance().flush();
+            MainActivity a = MainActivity.live;
+            if (a != null) a.emit("darwin", "login", null);
+            finish();
+        }));
     }
 
     @Override public void onBackPressed() {
