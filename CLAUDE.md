@@ -67,3 +67,4 @@ Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis b
 - Not yet tested against the real Darwinbox site: if its menu has no real <a href> links, only the given page is read.
 - Real Darwinbox facts (from the user's screenshots): menu is icon-only (no links, so discovery from Vibe fails). Attendance = /ms/time/<employee id>/attendance; calendar view by default, list view has a "Break Duration" column (duration per day, dates DD/MM/YYYY). The reader tries once to click the list-view icon (`LIST_VIEW`). The user's one link should be their attendance link.
 - 2.0: Darwinbox login + reader use a desktop user agent (phone layout hides columns); panel has "What Jarvis read" for debugging.
+- Attendance list is parsed exactly by `parseAttendance` (no AI): rows split on DD/MM/YYYY, hh:mm:ss cells in order in/out/break/final/total. Real example: 11/12/2026 08:33:11 15:51:18 01:05:39 06:12:28 07:18:07.

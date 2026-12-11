@@ -31,6 +31,24 @@ export function duration(v) {
   return null;
 }
 
+// Darwinbox's attendance list view, read exactly (no AI): Date | Attendance | Request Status | Time In | Time Out |
+// Break Duration | Final Work Duration | Total Work Duration | Overtime. Empty cells simply have no time, so a row's
+// times come in that order: 1 = in only, 2 = in and out, 5 or more = in, out, break, final, total.
+export function parseAttendance(text, upto = today()) {
+  if (!/Break Duration/i.test(text || '')) return [];
+  const parts = text.split(/\b(\d{2}\/\d{2}\/\d{4})\b/), days = [], hhmm = t => t ? t.replace(/:\d{2}$/, '').padStart(5, '0') : null;
+  for (let i = 1; i < parts.length; i += 2) {
+    const [dd, mm, yy] = parts[i].split('/'), date = `${yy}-${mm}-${dd}`;
+    if (date > upto) continue;
+    const t = parts[i + 1].match(/\b\d{1,2}:\d{2}:\d{2}\b/g) || [];
+    const full = t.length >= 5;
+    days.push({ date, status: (parts[i + 1].match(/Present|Absent|Weekly Off|Holiday|Half ?Day|Unpaid Leave|Leave/i) || [''])[0],
+      in: hhmm(t[0]), out: hhmm(t.length > 1 ? t[1] : null), break: full ? t[2] : null, breakMin: full ? duration(t[2]) : null,
+      worked: full ? t[3] : null, breaks: [] });
+  }
+  return days;
+}
+
 export function parsePage(text) {
   const j = JSON.parse((text.match(/\{[\s\S]*\}/) || ['{}'])[0]);
   const ok = t => /^\d{1,2}:\d{2}$/.test(t || '');
@@ -80,7 +98,7 @@ if (NATIVE?.darwinRead) {
   const old = store.get('jm.breaks', null);   // 1.7 kept only break times
   let done = 0, todo = 0;   // progress of the read in progress
   let data = store.get('jm.darwin', { pages: {}, days: old?.days || [], t: 0, note: '' }), busy = false;
-  if (data.v !== 2) data = { ...data, pages: {}, v: 2 };   // pages read before "only what's about me" get read again
+  if (data.v !== 3) data = { ...data, pages: {}, days: [], v: 3 };   // re-read everything with the exact attendance reader   // pages read before "only what's about me" get read again
   const urls = () => { try { return JSON.parse(NATIVE.darwinPages()); } catch (e) { return []; } };
   const keep = () => store.set('jm.darwin', data);
 
@@ -90,7 +108,7 @@ if (NATIVE?.darwinRead) {
       const open = d.date === today() && d.breaks.some(b => !b.end);
       return `<tr><td>${esc(d.date)}${d.in ? `<br><small>${esc(d.in)}–${esc(d.out || '…')}</small>` : ''}</td>
         <td>${d.breaks.map(b => `${esc(b.start)}–${b.end ? esc(b.end) : '<b>now</b>'}`).join('<br>') || '—'}</td>
-        <td>${total(d) == null ? '<small>not shown yet</small>' : hm(total(d))}${open ? ' <b>· on break</b>' : ''}</td></tr>`;
+        <td>${d.break ? esc(d.break) : total(d) == null ? '<small>not shown yet</small>' : hm(total(d))}${open ? ' <b>· on break</b>' : ''}</td></tr>`;
     }).join('');
     ov.body.innerHTML = `<p><small>${busy ? `Reading your Darwinbox… ${done} of ${todo} pages` : data.t ? 'Checked ' + new Date(data.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Not checked yet'}${data.note ? ' · ' + esc(data.note) : ''}</small></p>
       ${days ? `<h3>Breaks</h3><table><tr><th>Day</th><th>Breaks</th><th>Total</th></tr>${days}</table>` : ''}
@@ -110,10 +128,18 @@ if (NATIVE?.darwinRead) {
 
   // Returns false when Darwinbox has logged the user out (no point reading the other pages).
   async function use(url, text) {
+    const table = parseAttendance(text);
     text = squeeze(text);
     if (!text) return;
     const prev = data.pages[url], h = hash(text);
     if (prev && prev.hash === h) { prev.raw = text; return; }   // unchanged page: no Gemini call
+    if (table.length) {   // the attendance list: exact, free, no AI
+      data.days = merge(data.days, table);
+      const line = d => `${d.date}${d.status ? ' ' + d.status : ''}: in ${d.in || '—'}, out ${d.out || '—'}, break ${d.break || 'not shown yet'}${d.worked ? ', worked ' + d.worked : ''}`;
+      const last = table.filter(d => d.in || d.status).slice(-7).reverse();
+      data.pages[url] = { title: 'Attendance', summary: last[0] ? 'Latest: ' + line(last[0]) : '', items: last.map(line), days: table, hash: h, t: Date.now(), raw: text };
+      return;
+    }
     const res = await generate({ contents: [{ role: 'user', parts: [{ text:
 `Below is the text of a page from the user's own Darwinbox (their company's HR app). Today is ${today()}.
 ${data.me ? `The user is ${data.me}.` : 'The user is the logged-in employee (their name is usually on the profile card or menu).'}
@@ -184,7 +210,7 @@ ${text}` }] }] }, LITE_FIRST);
     if (!pages.length && !last.length) return 'Darwinbox: nothing read yet. If asked, say to open the Darwinbox panel and add pages.';
     return `From the user's own Darwinbox (company HR app), checked ${new Date(data.t).toLocaleString()}:\n`
       + pages.map(p => `## ${p.title}\n${p.summary}\n${p.items.map(i => '- ' + i).join('\n')}`).join('\n')
-      + (last.length ? '\n## Break timings\n' + last.map(d => `- ${d.date}${d.in ? ` (in ${d.in}, out ${d.out || 'not yet'})` : ''}: ${d.breaks.map(b => `${b.start}–${b.end || 'still on break'}`).join(', ') || (d.breakMin ? 'times not shown' : 'no breaks')}; ${total(d) == null ? 'Darwinbox shows no break duration for this day yet (do not say 0; say it is not shown yet)' : 'total break ' + hm(total(d))}`).join('\n') : '');
+      + (last.length ? '\n## Break timings\n' + last.map(d => `- ${d.date}${d.in ? ` (in ${d.in}, out ${d.out || 'not yet'})` : ''}: ${d.breaks.map(b => `${b.start}–${b.end || 'still on break'}`).join(', ') || (d.breakMin ? 'times not shown' : 'no breaks')}; ${total(d) == null ? 'Darwinbox shows no break duration for this day yet (do not say 0; say it is not shown yet)' : 'total break ' + (d.break ? d.break + ' (h:mm:ss)' : hm(total(d)))}`).join('\n') : '');
   });
 
   // Asked about Darwinbox when its information is missing or old: check it now, then answer again.
@@ -211,4 +237,4 @@ ${text}` }] }] }, LITE_FIRST);
   setInterval(() => { if (!document.hidden && Date.now() - data.t >= EVERY_MS) check(false); }, 60e3);
   if (st.dbDomain && Date.now() - data.t >= EVERY_MS) setTimeout(() => check(false), 5000);
 }
-window.__darwin = { total, parsePage, merge, fresh, pick, unpack, squeeze, duration };
+window.__darwin = { parseAttendance, total, parsePage, merge, fresh, pick, unpack, squeeze, duration };
