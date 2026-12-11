@@ -1,7 +1,7 @@
 // darwin.js — Android app only: everything on the user's own Darwinbox pages (attendance and breaks, Vibe posts,
 // leave, holidays, approvals…). The app logs in on Darwinbox's page (Jarvis never sees the password) and rereads
 // the pages the user added, out of sight. Gemini reads each page's text, so Darwinbox's layout doesn't matter.
-import { $, esc, NATIVE, ext, st, save, toast, generate, overlay, store, today, LITE_FIRST, errText, onNative, card, addCard } from './app.js';
+import { $, esc, NATIVE, ext, st, save, toast, generate, overlay, store, today, LITE_FIRST, errText, onNative, card, addCard, ask } from './app.js';
 import { addCmd } from './home.js';
 
 const EVERY_MS = 10 * 60e3;
@@ -116,10 +116,11 @@ ${text}` }] }] }, LITE_FIRST);
     }
   }
 
+  // True when Darwinbox was actually read.
   async function check(loud) {
-    if (busy || !st.dbDomain) return;
+    if (busy || !st.dbDomain) return false;
     const root = urls()[0];
-    if (!root) { if (loud) setup(); return; }
+    if (!root) { if (loud) setup(); return false; }
     busy = true; data.note = ''; if (loud) toast('Reading your Darwinbox…');
     try {
       const home = unpack(await read(root));
@@ -136,6 +137,7 @@ ${text}` }] }] }, LITE_FIRST);
       if (data.note && loud) toast(data.note);
     } catch (e) { data.note = errText(e); if (loud) toast(data.note); }
     busy = false; keep(); draw();
+    return !data.note;
   }
 
   function setup() {
@@ -147,7 +149,7 @@ ${text}` }] }] }, LITE_FIRST);
   onNative('darwin', () => { ov.open(); data.t = 0; check(true); });
 
   ext.context.push(() => {
-    if (!st.dbDomain) return '';
+    if (!st.dbDomain) return 'Darwinbox (the user\'s company HR app) is not connected yet. If they ask about it (breaks, attendance, leave, Vibe posts…), tell them how: open ⚙, paste their Darwinbox link, tap "Log in to Darwinbox", log in, then tap "Done".';
     const pages = Object.values(data.pages);
     const last = data.days.slice(-7);
     if (!pages.length && !last.length) return 'Darwinbox: nothing read yet. If asked, say to open the Darwinbox panel and add pages.';
@@ -155,6 +157,15 @@ ${text}` }] }] }, LITE_FIRST);
       + pages.map(p => `## ${p.title}\n${p.summary}\n${p.items.map(i => '- ' + i).join('\n')}`).join('\n')
       + (last.length ? '\n## Break timings\n' + last.map(d => `- ${d.date}${d.in ? ` (in ${d.in}, out ${d.out || 'not yet'})` : ''}: ${d.breaks.map(b => `${b.start}–${b.end || 'still on break'}`).join(', ') || 'no breaks'}; total ${hm(total(d))}`).join('\n') : '');
   });
+
+  // Asked about Darwinbox when its information is missing or old: check it now, then answer again.
+  ext.rules.push('If Darwinbox is connected and the user asks about Darwinbox information that is missing above or was checked more than 15 minutes ago, say you are checking Darwinbox now, and add the line: DARWIN check');
+  let autoAt = 0;
+  ext.lines.DARWIN = () => {
+    if (!st.dbDomain || busy || Date.now() - autoAt < 120e3) return;   // once per 2 minutes, so it can't loop
+    autoAt = Date.now();
+    check(true).then(read => { if (read) ask('Darwinbox was just checked. Answer my last question from it.', null, '🔄 Darwinbox checked'); });
+  };
 
   // Settings: company address, log in, forget.
   $('#appSet').insertAdjacentHTML('beforeend', `<label for="dbDomain">Darwinbox link (paste any link from your Darwinbox)</label>
