@@ -21,7 +21,7 @@ export function parsePage(text) {
   const j = JSON.parse((text.match(/\{[\s\S]*\}/) || ['{}'])[0]);
   const ok = t => /^\d{1,2}:\d{2}$/.test(t || '');
   return {
-    title: String(j.title || 'Darwinbox').slice(0, 60), summary: String(j.summary || ''),
+    title: String(j.title || 'Darwinbox').slice(0, 60), summary: String(j.summary || ''), me: String(j.me || '').trim().slice(0, 60),
     items: (Array.isArray(j.items) ? j.items : []).map(String).filter(Boolean).slice(0, 20),
     days: (j.days || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d.date)).map(d => ({
       date: d.date, in: ok(d.in) ? d.in : null, out: ok(d.out) ? d.out : null,
@@ -65,6 +65,7 @@ if (NATIVE?.darwinRead) {
   const old = store.get('jm.breaks', null);   // 1.7 kept only break times
   let done = 0, todo = 0;   // progress of the read in progress
   let data = store.get('jm.darwin', { pages: {}, days: old?.days || [], t: 0, note: '' }), busy = false;
+  if (data.v !== 2) data = { ...data, pages: {}, v: 2 };   // pages read before "only what's about me" get read again
   const urls = () => { try { return JSON.parse(NATIVE.darwinPages()); } catch (e) { return []; } };
   const keep = () => store.set('jm.darwin', data);
 
@@ -99,16 +100,22 @@ if (NATIVE?.darwinRead) {
     if (prev && prev.hash === h) return;   // unchanged page: no Gemini call
     const res = await generate({ contents: [{ role: 'user', parts: [{ text:
 `Below is the text of a page from the user's own Darwinbox (their company's HR app). Today is ${today()}.
+${data.me ? `The user is ${data.me}.` : 'The user is the logged-in employee (their name is usually on the profile card or menu).'}
+Keep ONLY what is about the user or needs them: their own attendance, breaks, leave, payslip, tasks, approvals or requests waiting for them,
+posts that mention or are addressed to them, and company announcements that change their day (holidays, office closures, deadlines).
+Leave out everything about other people, such as other people's birthdays, work anniversaries, welcomes and general posts.
 Reply with only JSON:
-{"title": "short name of this page, e.g. Attendance, Leave, Vibe posts, Holidays, Approvals, Payslip",
- "summary": "one or two sentences on what matters on this page right now",
- "items": ["each separate piece of information worth knowing, one short line each, newest first, at most 20: posts and announcements (who: what), leave balances, pending approvals or requests, holidays, tasks, payslip figures, attendance status"],
+{"me": "the logged-in user's full name if the page shows it, else empty",
+ "title": "short name of this page, e.g. Attendance, Leave, Holidays, Approvals, Payslip, Vibe",
+ "summary": "one or two sentences on what matters to the user here; empty if nothing on the page is about them",
+ "items": ["each separate thing about the user, one short line each, newest first, at most 20; [] if nothing"],
  "days": [only if the page shows attendance: {"date":"YYYY-MM-DD","in":"HH:MM or null","out":"HH:MM or null","breaks":[{"start":"HH:MM","end":"HH:MM or null if still on break"}]}]}
 Use 24-hour times. Write items the same way each time so they can be compared.
 
 ${text}` }] }] }, LITE_FIRST);
     const p = parsePage((res.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join(''));
     const nw = fresh(prev?.items, p.items);
+    if (p.me && !data.me) data.me = p.me;
     data.pages[url] = { ...p, hash: h, t: Date.now() };
     if (p.days.length) data.days = merge(data.days, p.days);
     if (nw.length) {
