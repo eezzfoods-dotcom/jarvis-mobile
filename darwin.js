@@ -99,7 +99,7 @@ if (NATIVE?.darwinRead) {
   const old = store.get('jm.breaks', null);   // 1.7 kept only break times
   let done = 0, todo = 0;   // progress of the read in progress
   let data = store.get('jm.darwin', { pages: {}, days: old?.days || [], t: 0, note: '' }), busy = false;
-  if (data.v !== 3) data = { ...data, pages: {}, days: [], v: 3 };   // re-read everything with the exact attendance reader   // pages read before "only what's about me" get read again
+  if (data.v !== 4) data = { ...data, pages: {}, days: [], v: 4 };   // re-read everything with the exact attendance reader   // pages read before "only what's about me" get read again
   const urls = () => { try { return JSON.parse(NATIVE.darwinPages()); } catch (e) { return []; } };
   const keep = () => store.set('jm.darwin', data);
 
@@ -133,8 +133,7 @@ if (NATIVE?.darwinRead) {
     text = squeeze(text);
     if (!text) return;
     const prev = data.pages[url], h = hash(text);
-    if (prev && prev.hash === h) { prev.raw = text; return; }   // unchanged page: no Gemini call
-    if (table.length) {   // the attendance list: exact, free, no AI
+    if (table.length) {   // the attendance list: exact, free, no AI — always re-read, never skipped
       data.days = merge(data.days, table);
       const line = d => `${d.date}${d.status ? ' ' + d.status : ''}: in ${d.in || '—'}, out ${d.out || '—'}, break ${d.break || 'not shown yet'}${d.worked ? ', worked ' + d.worked : ''}`;
       const last = table.filter(d => d.in || d.status).slice(-7).reverse();
@@ -142,6 +141,7 @@ if (NATIVE?.darwinRead) {
       data.pages[url] = { title: 'Attendance', summary: (last[0] ? 'Latest: ' + line(last[0]) : '') + ` · read exactly (${cols}, ${table.length} days)`, items: last.map(line), days: table, hash: h, t: Date.now(), raw: text };
       return;
     }
+    if (prev && prev.hash === h) { prev.raw = text; return; }   // unchanged page: no AI call
     const res = await generate({ contents: [{ role: 'user', parts: [{ text:
 `Below is the text of a page from the user's own Darwinbox (their company's HR app). Today is ${today()}.
 ${data.me ? `The user is ${data.me}.` : 'The user is the logged-in employee (their name is usually on the profile card or menu).'}
