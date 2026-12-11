@@ -1,0 +1,60 @@
+# JARVIS mobile: project memory
+
+Personal voice assistant. A web app (PWA) plus an Android app wrapper.
+- Live site: https://eezzfoods-dotcom.github.io/jarvis-mobile/ (GitHub Pages, `main` branch)
+- PC hand-gesture plugin for Mark-LVIII: `pc-plugins/`
+
+## Rules
+- Never commit API keys or the signing keystore. Keys live only on the phone (localStorage and SharedPreferences).
+- Bump the `sw.js` cache name (`jarvis-vNN`, now v20) on every web change, or phones keep old files.
+- The user is in India and uses a Samsung phone. Install steps for a sideloaded APK:
+  - Pause Play Protect, install, then turn it back on.
+  - Settings → Apps → JARVIS → ⋮ → Allow restricted settings (needed for message access).
+- Free backups (Groq, OpenRouter) have no web search. The watchlist never uses them (`{free:false}`).
+- Don't suggest multiple Google accounts to get more Gemini quota (against Google's terms).
+
+## Web files
+- `app.js`: core.
+  - Settings `st`, `save()`, `ask()`, `speak()`, `listen()`.
+  - Hey Jarvis wake mode, shake to listen and flip to stop (`motion()`).
+  - `generate()` tries the Gemini model ladder with minimal thinking, then falls back to `free.js`.
+  - Extension registry `ext = {context, rules, lines, photo}`.
+  - Native polyfills: SpeechRecognition and speechSynthesis are replaced with `JarvisNative`.
+- `hear.js`: 16 kHz WAV recorder and `voiceGate`. The gate ignores background noise and keeps recording through quiet sentence endings.
+- `free.js`: Groq and OpenRouter backups (OpenAI-compatible), with Whisper for voice.
+- `live.js`: Gemini Live conversation (`gemini-3.1-flash-live-preview`).
+- `msgs.js`: Android app only. Reads messages, sends voice replies, find-my-phone code word.
+- Feature modules: `biz.js`, `watch.js` (watchlist), `meet.js` (meeting notes), `interp.js` (interpreter), `vault.js` (visual memory), `play.js` (tutor and story), `scan.js`, `home.js` (weather and briefing).
+
+## Android app (`android/`)
+- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 1.3 (versionCode 4).
+- `MainActivity`: a WebView that loads the live site, with the `JarvisNative` bridge (Spotify play, media keys, open intents, TTS and speech recognition, messages, ringer).
+- `MsgService`: NotificationListener for WhatsApp and SMS. Handles reading aloud, replies and the find-my-phone ring.
+- Build:
+  ```bash
+  cd android && export ANDROID_HOME=/opt/android-sdk JARVIS_KEYSTORE=<keystore> JARVIS_KEY_PASS=<pass> && ./gradlew --no-daemon -q assembleRelease
+  ```
+  The keystore is NOT in git. The user has the zip; ask them to upload it. A new key means users must uninstall the old app first.
+- The cloud environment `jarvis-mobile` allows dl.google.com, which the Android SDK needs. If the SDK is missing, install cmdline-tools with `platforms;android-36` and `build-tools;36.0.0`.
+
+## In progress: Jarvis on the car screen (Android Auto), version 1.4
+Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis becomes a **media app**.
+- New `CarService.java` extending `MediaBrowserService` with a `MediaSession`:
+  - Browse items: Ask Jarvis, Morning briefing (`brief`), Read my messages (`msgs`), News (`news`). Searches arrive as `q:<query>`.
+  - `onPlayFromSearch` answers the question, which also covers "Hey Google, play <question> on Jarvis".
+  - `onGetRoot` only allows Android Auto (`com.google.android.projection.gearhead`), the Google app, systemui and its own uid. Root extras set `android.media.browse.SEARCH_SUPPORTED=true`.
+  - Answers come from Gemini REST via HttpURLConnection:
+    - Short spoken-answer prompt (1–3 sentences, no markdown, in the user's language).
+    - `google_search` tool and minimal thinking, then a Groq fallback.
+  - `msgs` reads `MsgService` messages locally, without AI.
+  - TTS uses `USAGE_MEDIA`. Playback state and metadata show the question and answer.
+- Manifest:
+  - Declare the service with intent-filter `android.media.browse.MediaBrowserService`.
+  - Add meta-data `com.google.android.gms.car.application` → `@xml/automotive_app_desc` (`<automotiveApp><uses name="media"/></automotiveApp>`).
+- New bridge method `setCar(json)` stores the key, groq, lang, memory facts and place in prefs. Call it from web `save()`.
+- Bump to versionCode 5 / 1.4, then build, test, push and send the APK.
+- User setup: Android Auto settings → tap Version 10 times → ⋮ Developer settings → turn on **Unknown sources**.
+
+## Ideas not built yet
+- Wake word with the screen off.
+- Reminders and watchlist checks running in the background (today they only run while the app is open).
