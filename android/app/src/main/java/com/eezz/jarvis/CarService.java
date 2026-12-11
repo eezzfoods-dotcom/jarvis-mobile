@@ -40,7 +40,7 @@ import java.util.concurrent.Executors;
  */
 public class CarService extends MediaBrowserService {
     static final String[] MODELS = {"gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-latest"};
-    static final String[] GROQ = {"llama-3.3-70b-versatile", "openai/gpt-oss-120b"};
+    static final String[] GROQ = {"groq/compound-mini", "llama-3.3-70b-versatile", "openai/gpt-oss-120b"};   // compound models search the web themselves
     static final List<String> CALLERS = Arrays.asList("com.google.android.projection.gearhead",
         "com.google.android.googlequicksearchbox", "com.google.android.carassistant", "com.android.systemui");
     static final long ACTIONS = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_STOP
@@ -216,7 +216,7 @@ public class CarService extends MediaBrowserService {
         }
         if (!groq.isEmpty()) {
             String news = headlines(), found = search(q);
-            String a = groq(groq, sys + " You have no web search; for live information not given below, say you can't check right now."
+            String a = groq(groq, sys + " If you have web search, use it for live information; otherwise, for live information not given below, say you can't check right now."
                 + (found.isEmpty() ? "" : " Google News search results for the question, fetched just now: \n" + found)
                 + (news.isEmpty() ? "" : " Live headlines fetched just now from Google News India: \n" + news), q);
             if (a != null) return a;

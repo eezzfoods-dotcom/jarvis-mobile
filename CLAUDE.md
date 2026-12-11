@@ -6,7 +6,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 
 ## Rules
 - Never commit API keys or the signing keystore. Keys live only on the phone (localStorage and SharedPreferences).
-- Bump the `sw.js` cache name (`jarvis-vNN`, now v41) on every web change, or phones keep old files.
+- Bump the `sw.js` cache name (`jarvis-vNN`, now v42) on every web change, or phones keep old files.
 - The user is in India and uses a Samsung phone. Install steps for a sideloaded APK:
   - Pause Play Protect, install, then turn it back on.
   - Settings → Apps → JARVIS → ⋮ → Allow restricted settings (needed for message access).
@@ -27,7 +27,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 - Feature modules: `biz.js`, `watch.js` (watchlist), `meet.js` (meeting notes), `interp.js` (interpreter), `vault.js` (visual memory), `play.js` (tutor and story), `scan.js`, `home.js` (weather and briefing).
 
 ## Android app (`android/`)
-- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.1 (versionCode 12).
+- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.2 (versionCode 13).
 - `MainActivity`: a WebView that loads the live site, with the `JarvisNative` bridge (Spotify play, media keys, open intents, TTS and speech recognition, messages, ringer).
 - `MsgService`: NotificationListener for WhatsApp and SMS. Handles reading aloud, replies and the find-my-phone ring.
 - Build:
@@ -71,3 +71,7 @@ Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis b
 
 ## 2.1
 - Backup Google News search (see Rules). Hands-free re-listen delay is 1 s in the app, so Jarvis does not record its own voice.
+
+## 2.2 (user complained: "always says Gemini used up, Groq useless")
+- Gemini limits are per model, per minute AND per day. `generate()` keeps `rest[model]` (`restFor()` reads the 429: PerDay → until midnight Pacific, else retryDelay seconds). Only that model is skipped; the old global 10-min rest is gone. All resting → backup, or "Ready again in N s".
+- Groq prefers `groq/compound-mini` / `groq/compound` (built-in web search) — web and car. Untested against the real Groq API (blocked here).

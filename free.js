@@ -2,11 +2,11 @@
 // turns voice into text), then OpenRouter's free models. Both use the OpenAI chat format; replies are returned
 // shaped like Gemini's, so the rest of Jarvis does not notice which one answered.
 const P = {
-  groq: { base: 'https://api.groq.com/openai/v1', prefer: /gpt-oss-120b|llama-3\.3-70b|llama-4-maverick|kimi-k2|qwen3/, vision: /llama-4|vision/ },
+  groq: { base: 'https://api.groq.com/openai/v1', prefer: /compound-mini|compound|gpt-oss-120b|llama-3\.3-70b|llama-4-maverick|kimi-k2|qwen3/, vision: /llama-4|vision/ },
   openrouter: { base: 'https://openrouter.ai/api/v1', prefer: /llama-4-maverick|llama-3\.3-70b|deepseek|qwen3|gemma-3|gpt-oss/, vision: /vision|llama-4|gemma-3|qwen.*vl/ },
 };
-const NOT_CHAT = /whisper|guard|tts|embed|orpheus|playai|compound|distil|moderation/i;
-const NOTE = '\n(Right now you have no web search. If a question needs live information such as prices, news or scores, say you cannot check that at the moment instead of guessing.)';
+const NOT_CHAT = /whisper|guard|tts|embed|orpheus|playai|distil|moderation/i;
+const NOTE = '\n(If you have a web search tool, use it for live information such as prices, news, schedules or scores. Without one, and with nothing below that answers it, say you cannot check that at the moment instead of guessing.)';
 
 const fail = async r => { const j = await r.json().catch(() => ({})); const e = new Error(j.error?.message || 'HTTP ' + r.status); e.status = r.status; return e; };
 
@@ -26,7 +26,8 @@ async function models(name, key) {
 // Up to 3 candidates: the preferred families first, then anything else that can chat (and see, if a photo is attached).
 export function pick(list, prefer, needImage) {
   const ok = list.filter(m => !NOT_CHAT.test(m.id) && (!needImage || m.img));
-  return [...ok.filter(m => prefer.test(m.id)), ...ok.filter(m => !prefer.test(m.id))].slice(0, 3).map(m => m.id);
+  const alts = prefer.source.split('|').map(a => new RegExp(a)), rank = m => { const i = alts.findIndex(a => a.test(m.id)); return i < 0 ? alts.length : i; };
+  return ok.map((m, i) => [rank(m), i, m]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 3).map(x => x[2].id);   // earlier in prefer = better
 }
 
 async function transcribe(key, audio) {

@@ -385,8 +385,19 @@ function checkReminders(start) {
 export const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.6-flash', 'gemini-flash-latest'];
 export const LITE_FIRST = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash'];
 // Gemini 3 models think before every reply unless told not to; for a phone assistant speed matters more.
-// After Gemini says its allowance is used up, go straight to the free backups for a while instead of asking it again.
-let geminiRestUntil = 0, toldFree = false;
+// Google limits each model separately, per minute and per day. A model that hit a limit is skipped only until
+// that limit clears (seconds for per-minute, midnight Pacific for per-day); the other models keep answering.
+const rest = {};   // model (+ '+s' for web search) → { until, day }
+let toldFree = false;
+export function restFor(errText, now = Date.now()) {
+  if (/PerDay/i.test(errText)) {
+    const la = new Date(new Date(now).toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }));
+    return { until: now + 864e5 - ((la.getHours() * 60 + la.getMinutes()) * 60 + la.getSeconds()) * 1e3, day: true };
+  }
+  const s = +(/retryDelay"\s*:\s*"([\d.]+)s/.exec(errText) || /retry in ([\d.]+)\s*s/i.exec(errText) || [])[1] || 60;
+  return { until: now + Math.min(s, 300) * 1e3 + 1e3, day: false };
+}
+const resting = (m, tools) => [m, tools && m + '+s'].some(k => k && rest[k]?.until > Date.now());
 // The backups can't search the web, so the Android app hands them today's headlines (cached 15 min).
 // shortcut: in Chrome (no app) there are no headlines — Google News blocks pages from reading it directly.
 let newsCache = { t: 0, text: '' };
@@ -410,26 +421,31 @@ function searchNews(q) {
 }
 async function viaFree(body, keys) {
   const d = await freeGenerate(body, keys, await headlines(), searchNews);
-  if (!toldFree) { toldFree = true; toast(`Gemini allowance used up: answering with free ${d.via === 'groq' ? 'Groq' : 'OpenRouter'}`); }
+  if (!toldFree) { toldFree = true; toast(`Gemini is resting: answering with free ${d.via === 'groq' ? 'Groq' : 'OpenRouter'}`); }
   return d;
 }
 // free: false for answers that must be current (watchlist prices): the backups cannot search the web and would guess.
 export async function generate(body, models = MODELS, { free = true } = {}) {
   const keys = { groq: st.groq, openrouter: st.or }, backup = free && !!(keys.groq || keys.openrouter);
-  if (backup && Date.now() < geminiRestUntil) {
-    if (body.tools) { const e = new Error('Gemini allowance used up (quota)'); e.status = 429; throw e; }   // callers retry without web search
-    try { return await viaFree(body, keys); } catch (e) { /* backups failed too: try Gemini after all */ }
+  const open = models.filter(m => !resting(m, !!body.tools));
+  if (!open.length) {   // every model is resting: don't ask Google again until one is ready
+    const e = new Error(waitText(models, !!body.tools)); e.status = 429;
+    if (body.tools) throw e;   // callers retry without web search
+    if (backup) { try { return await viaFree(body, keys); } catch (b) { e.message += ' — free backup failed too: ' + b.message; } }
+    throw e;
   }
   let last, busy = false;
   body = { ...body, generationConfig: { thinkingConfig: { thinkingLevel: 'minimal' }, ...body.generationConfig } };
-  for (const m of models) {
+  for (const m of open) {
     let r, quick = true;
     for (;;) {
       const b = quick ? body : { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: undefined } };
       r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.key }, body: JSON.stringify(b) });
       if (r.ok) { const j = await r.json(); j.via = m; return j; }
-      last = { status: r.status, msg: (await r.json().catch(() => ({}))).error?.message || 'HTTP ' + r.status };
+      const raw = await r.text();
+      last = { status: r.status, msg: (() => { try { return JSON.parse(raw).error.message; } catch (e) { return 'HTTP ' + r.status; } })() };
+      if (r.status === 429) rest[body.tools && /search|ground/i.test(raw) ? m + '+s' : m] = restFor(raw);
       if (quick && r.status === 400 && /think/i.test(last.msg)) { quick = false; continue; }   // this model can't skip thinking: ask normally
       break;
     }
@@ -438,12 +454,18 @@ export async function generate(body, models = MODELS, { free = true } = {}) {
     // anything else (busy, retired, unsupported) → try the next model
   }
   const refused = /api key/i.test(last.msg) || [401, 403].includes(last.status);
-  if (QUOTA.test(last.msg) || last.status === 429 || refused) geminiRestUntil = Date.now() + 10 * 60e3;
   if (backup && (busy || refused) && !body.tools) {   // a refused Gemini key should not stop Jarvis when a free key works
     try { return await viaFree(body, keys); } catch (e) { last.msg += ' — free backup failed too: ' + e.message; }
   }
   const err = new Error(last.msg);
   err.status = busy ? 503 : last.status; throw err;
+}
+// When every model is resting: say whether it's seconds (per-minute limit) or the daily allowance.
+function waitText(models, tools) {
+  const r = models.map(m => [rest[m], tools && rest[m + '+s']].filter(x => x?.until > Date.now()).sort((a, b) => b.until - a.until)[0]).filter(Boolean);
+  if (r.some(x => x.day) && r.every(x => x.day)) return 'Gemini quota exceeded for today';
+  const s = Math.ceil((Math.min(...r.filter(x => !x.day).map(x => x.until)) - Date.now()) / 1e3);
+  return `Gemini rate limit: ready again in ${s} s`;
 }
 export const QUOTA = /quota|exceeded|resource.?exhausted|rate.?limit/i;
 export const QUOTA_TEXT = 'Your free Gemini allowance is used up for now. It refills every day at 1:30 pm India time. Add a free Groq or OpenRouter key in ⚙ so Jarvis keeps answering meanwhile.';
@@ -461,7 +483,8 @@ export async function checkKeys() {
   }));
   return res.join(' · ') || 'No keys saved';
 }
-export const errText = e => /free backup failed too: /.test(e.message) ? 'Gemini is used up and the free backup failed too: ' + e.message.split('free backup failed too: ')[1].slice(0, 160)
+export const errText = e => /^Gemini rate limit: ready again in \d+ s$/.test(e.message) ? 'Gemini allows only a few questions a minute on the free plan. Ready' + e.message.split('ready')[1] + '.'
+  : /free backup failed too: /.test(e.message) ? 'Gemini is used up and the free backup failed too: ' + e.message.split('free backup failed too: ')[1].slice(0, 160)
   : QUOTA.test(e.message) ? QUOTA_TEXT : /api key/i.test(e.message) ? 'Google refused your Gemini key. Open ⚙ and tap Save: Jarvis will check which key is wrong.'
   : e.status === 503 ? 'Google\'s servers are busy right now. Try again in a minute.'
   : e.slow ? 'That took too long: the servers are slow right now. Please ask again.' : 'Error: ' + e.message;
