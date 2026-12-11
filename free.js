@@ -72,14 +72,27 @@ export function waitFor(msg) {
   return ms > 0 && ms <= 20000 ? ms : 0;
 }
 
-export async function freeGenerate(body, keys, news = '') {
+// The user's question inside the messages: typed text, or what Whisper heard. Long texts (documents, Darwinbox pages) aren't questions.
+export function question(msgs) {
+  const u = [...msgs].reverse().find(m => m.role === 'user');
+  const t = typeof u?.content === 'string' ? u.content : (u?.content || []).map(x => x.text || '').join('\n');
+  const heard = /transcribed\): ([\s\S]*)$/.exec(t);
+  const q = (heard ? heard[1] : t).replace(/\b(hey\s+)?jarvis\b[,.!]?/gi, '').trim();
+  return q && q.length <= 200 ? q : '';
+}
+
+export async function freeGenerate(body, keys, news = '', search = null) {
   const tried = [];
   let msgs = null;
   for (const name of ['groq', 'openrouter']) {
     const key = keys[name];
     if (!key) continue;
     try {
-      msgs ||= await toMessages(body, keys.groq, news);
+      if (!msgs) {
+        msgs = await toMessages(body, keys.groq, news);
+        const q = search && question(msgs), found = q && await search(q).catch(() => '');
+        if (found) msgs[0].content += `\nGoogle News search results for "${q}", fetched just now (newest first). Use them for current events, match schedules, scores and results:\n${found}`;
+      }
       const img = msgs.some(m => Array.isArray(m.content));
       for (const model of pick(await models(name, key), P[name].prefer, img)) {
         const send = () => fetch(P[name].base + '/chat/completions', {

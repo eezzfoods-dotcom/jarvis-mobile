@@ -205,6 +205,11 @@ public class MainActivity extends Activity {
             if (!trusted) return;
             new Thread(() -> emit(id, "news", JSONObject.quote(CarService.headlines()))).start();
         }
+        /** Google News search for the free backup (it can't search the web itself). Fixed site, so the page can't fetch anything else. */
+        @JavascriptInterface public void searchNews(String id, String q) {
+            if (!trusted) return;
+            new Thread(() -> emit(id, "news", JSONObject.quote(CarService.search(q)))).start();
+        }
         /** Darwinbox: open the company's login inside Jarvis (DarwinActivity). domain like "acme.darwinbox.in". */
         @JavascriptInterface public boolean darwinOpen(String domain) {
             if (!trusted || domain == null) return false;

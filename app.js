@@ -399,8 +399,17 @@ function headlines() {
     NATIVE.news(id);
   });
 }
+// The user's own question, searched on Google News through the app, for the backups' live answers.
+function searchNews(q) {
+  if (!NATIVE?.searchNews) return Promise.resolve('');
+  return new Promise(done => {
+    const id = 'sn' + Date.now(), quit = setTimeout(() => done(''), 6000);
+    onNative(id, (type, text) => { clearTimeout(quit); done(text || ''); });
+    NATIVE.searchNews(id, q);
+  });
+}
 async function viaFree(body, keys) {
-  const d = await freeGenerate(body, keys, await headlines());
+  const d = await freeGenerate(body, keys, await headlines(), searchNews);
   if (!toldFree) { toldFree = true; toast(`Gemini allowance used up: answering with free ${d.via === 'groq' ? 'Groq' : 'OpenRouter'}`); }
   return d;
 }
@@ -543,7 +552,7 @@ export function speak(text, lang) {
   setState('speaking', 'Speaking…'); speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 const idle = () => st.wake ? 'Say “Hey Jarvis”' : 'Tap the reactor and speak';
-function after() { setState('', idle()); if (st.hf && !live?.on) setTimeout(listen, 400); else if (st.wake) setTimeout(wakeListen, 400); }
+function after() { setState('', idle()); if (st.hf && !live?.on) setTimeout(listen, NATIVE ? 1000 : 400); else if (st.wake) setTimeout(wakeListen, 400); }
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;

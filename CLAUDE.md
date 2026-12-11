@@ -6,11 +6,11 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 
 ## Rules
 - Never commit API keys or the signing keystore. Keys live only on the phone (localStorage and SharedPreferences).
-- Bump the `sw.js` cache name (`jarvis-vNN`, now v28) on every web change, or phones keep old files.
+- Bump the `sw.js` cache name (`jarvis-vNN`, now v41) on every web change, or phones keep old files.
 - The user is in India and uses a Samsung phone. Install steps for a sideloaded APK:
   - Pause Play Protect, install, then turn it back on.
   - Settings → Apps → JARVIS → ⋮ → Allow restricted settings (needed for message access).
-- Free backups (Groq, OpenRouter) have no web search. The watchlist never uses them (`{free:false}`).
+- Free backups (Groq, OpenRouter) have no web search of their own. Since 2.1, the app searches Google News RSS for the question (`NATIVE.searchNews` → `CarService.search`) and adds the headlines to the backup prompt (web: `free.js` `question()`; car: Groq fallback). Headlines only, no live scores. The watchlist never uses them (`{free:false}`).
 - Don't suggest multiple Google accounts to get more Gemini quota (against Google's terms).
 
 ## Web files
@@ -27,7 +27,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 - Feature modules: `biz.js`, `watch.js` (watchlist), `meet.js` (meeting notes), `interp.js` (interpreter), `vault.js` (visual memory), `play.js` (tutor and story), `scan.js`, `home.js` (weather and briefing).
 
 ## Android app (`android/`)
-- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.0 (versionCode 11).
+- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.1 (versionCode 12).
 - `MainActivity`: a WebView that loads the live site, with the `JarvisNative` bridge (Spotify play, media keys, open intents, TTS and speech recognition, messages, ringer).
 - `MsgService`: NotificationListener for WhatsApp and SMS. Handles reading aloud, replies and the find-my-phone ring.
 - Build:
@@ -68,3 +68,6 @@ Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis b
 - Real Darwinbox facts (from the user's screenshots): menu is icon-only (no links, so discovery from Vibe fails). Attendance = /ms/time/<employee id>/attendance; calendar view by default, list view has a "Break Duration" column (duration per day, dates DD/MM/YYYY). The reader tries once to click the list-view icon (`LIST_VIEW`). The user's one link should be their attendance link.
 - 2.0: Darwinbox login + reader use a desktop user agent (phone layout hides columns); panel has "What Jarvis read" for debugging.
 - Attendance list is parsed exactly by `parseAttendance` (no AI): rows split on DD/MM/YYYY, hh:mm:ss cells in order in/out/break/final/total. Real example: 11/12/2026 08:33:11 15:51:18 01:05:39 06:12:28 07:18:07.
+
+## 2.1
+- Backup Google News search (see Rules). Hands-free re-listen delay is 1 s in the app, so Jarvis does not record its own voice.
