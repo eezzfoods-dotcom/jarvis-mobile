@@ -35,6 +35,8 @@ async function transcribe(key, audio) {
   const fd = new FormData();
   fd.append('file', new Blob([Uint8Array.from(atob(audio.data), c => c.charCodeAt(0))], { type: audio.mime_type }), 'speech.wav');
   fd.append('model', model);
+  // Hint the words Jarvis hears most, so short or accented commands aren't guessed as another language ("Gracias").
+  fd.append('prompt', 'Hey Jarvis. Darwinbox, break timings, attendance, leave, weather, news, Spotify, remind me. English, Tamil or Hindi.');
   const r = await fetch(P.groq.base + '/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: fd });
   if (!r.ok) throw await fail(r);
   return (await r.json()).text || '';
