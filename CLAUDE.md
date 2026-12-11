@@ -37,7 +37,8 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
   The keystore is NOT in git. The user has the zip; ask them to upload it. A new key means users must uninstall the old app first.
 - The cloud environment `jarvis-mobile` allows dl.google.com, which the Android SDK needs. If the SDK is missing, install cmdline-tools with `platforms;android-36` and `build-tools;36.0.0`.
 
-## Done in 1.4: Jarvis on the car screen (Android Auto) — CarService.java
+## Built in 1.4, NOT yet tested in the car: Jarvis on the car screen (Android Auto) — CarService.java
+The APK can be downloaded at https://github.com/eezzfoods-dotcom/jarvis-mobile/raw/main/JARVIS.apk (replace JARVIS.apk on each release). The user will report back after trying it in the car.
 Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis becomes a **media app**.
 - New `CarService.java` extending `MediaBrowserService` with a `MediaSession`:
   - Browse items: Ask Jarvis, Morning briefing (`brief`), Read my messages (`msgs`), News (`news`). Searches arrive as `q:<query>`.
