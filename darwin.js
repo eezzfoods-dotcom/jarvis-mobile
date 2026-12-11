@@ -35,7 +35,8 @@ export function duration(v) {
 // Break Duration | Final Work Duration | Total Work Duration | Overtime. Empty cells simply have no time, so a row's
 // times come in that order: 1 = in only, 2 = in and out, 5 or more = in, out, break, final, total.
 export function parseAttendance(text, upto = today()) {
-  if (!/Break Duration/i.test(text || '')) return [];
+  // The full table has a "Break Duration" header; the phone layout may drop headers but still has dated rows with times.
+  if (!/Break Duration/i.test(text || '') && !/\b\d{2}\/\d{2}\/\d{4}\b[^\n]*\n?[^\n]*\b\d{1,2}:\d{2}:\d{2}\b/.test(text || '')) return [];
   const parts = text.split(/\b(\d{2}\/\d{2}\/\d{4})\b/), days = [], hhmm = t => t ? t.replace(/:\d{2}$/, '').padStart(5, '0') : null;
   for (let i = 1; i < parts.length; i += 2) {
     const [dd, mm, yy] = parts[i].split('/'), date = `${yy}-${mm}-${dd}`;
@@ -137,7 +138,8 @@ if (NATIVE?.darwinRead) {
       data.days = merge(data.days, table);
       const line = d => `${d.date}${d.status ? ' ' + d.status : ''}: in ${d.in || '—'}, out ${d.out || '—'}, break ${d.break || 'not shown yet'}${d.worked ? ', worked ' + d.worked : ''}`;
       const last = table.filter(d => d.in || d.status).slice(-7).reverse();
-      data.pages[url] = { title: 'Attendance', summary: last[0] ? 'Latest: ' + line(last[0]) : '', items: last.map(line), days: table, hash: h, t: Date.now(), raw: text };
+      const cols = /Break Duration/i.test(text) ? 'full table' : 'table without a Break Duration column';
+      data.pages[url] = { title: 'Attendance', summary: (last[0] ? 'Latest: ' + line(last[0]) : '') + ` · read exactly (${cols}, ${table.length} days)`, items: last.map(line), days: table, hash: h, t: Date.now(), raw: text };
       return;
     }
     const res = await generate({ contents: [{ role: 'user', parts: [{ text:
