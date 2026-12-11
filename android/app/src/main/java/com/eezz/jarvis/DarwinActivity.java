@@ -29,6 +29,15 @@ public class DarwinActivity extends Activity {
         + "if(a.host===h&&!seen[a.href]&&links.length<300){seen[a.href]=1;links.push([a.href,(a.innerText||a.title||'').trim().slice(0,60)]);}});"
         + "return JSON.stringify({text:(document.body?document.body.innerText:'').slice(0,20000),links:links});})()";
 
+    /**
+     * Clicks the attendance page's "list view" switch: a small icon-only control whose tooltip or label says list or table.
+     * Never anything with text on it (Request, Apply…), so it can't change anything in the account.
+     * shortcut: guessed from how such switches are usually labelled; if Darwinbox labels it differently, the calendar stays.
+     */
+    static final String LIST_VIEW = "(function(){var els=document.querySelectorAll('button,[role=button],[mattooltip],[title],[aria-label],[ng-reflect-message]');"
+        + "for(var i=0;i<els.length;i++){var e=els[i],l=[e.getAttribute('mattooltip'),e.getAttribute('title'),e.getAttribute('aria-label'),e.getAttribute('ng-reflect-message')].join(' ');"
+        + "if(/list|table/i.test(l)&&!/request|apply|delete|remove|approve|reject|cancel|submit/i.test(l)&&!(e.innerText||'').trim()){e.click();return 'clicked';}}return 'none';})()";
+
     /** Only Darwinbox's own sites. shortcut: companies on a custom domain aren't covered; add theirs here if needed. */
     static boolean darwinbox(Uri u) {
         return u != null && "https".equals(u.getScheme()) && u.getHost() != null

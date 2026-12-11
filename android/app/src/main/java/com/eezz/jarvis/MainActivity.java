@@ -303,6 +303,7 @@ public class MainActivity extends Activity {
         final int job = ++dbJob;
         final long t0 = System.currentTimeMillis();
         final String[] last = {null};
+        final boolean[] triedList = {false};
         final Runnable[] poll = new Runnable[1];
         // The page fills in its data after loading: wait until its text stops changing (or 25 s).
         poll[0] = () -> {
@@ -311,6 +312,14 @@ public class MainActivity extends Activity {
                 if (job != dbJob) return;
                 boolean login = text != null && text.contains("__LOGIN__");
                 boolean settled = text != null && text.length() > 300 && text.equals(last[0]);
+                // Attendance opens as a calendar without break times: switch once to its list view, which has "Break Duration".
+                if (settled && !triedList[0] && url.contains("/attendance") && !text.contains("Break Duration")) {
+                    triedList[0] = true;
+                    last[0] = null;
+                    dbWeb.evaluateJavascript(DarwinActivity.LIST_VIEW, null);
+                    web.postDelayed(poll[0], 3000);
+                    return;
+                }
                 if (login || settled || System.currentTimeMillis() - t0 > 25000) {
                     dbJob++;
                     emit(id, "text", text == null ? "\"\"" : text);

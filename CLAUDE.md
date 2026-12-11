@@ -27,7 +27,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 - Feature modules: `biz.js`, `watch.js` (watchlist), `meet.js` (meeting notes), `interp.js` (interpreter), `vault.js` (visual memory), `play.js` (tutor and story), `scan.js`, `home.js` (weather and briefing).
 
 ## Android app (`android/`)
-- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 1.8 (versionCode 9).
+- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 1.9 (versionCode 10).
 - `MainActivity`: a WebView that loads the live site, with the `JarvisNative` bridge (Spotify play, media keys, open intents, TTS and speech recognition, messages, ringer).
 - `MsgService`: NotificationListener for WhatsApp and SMS. Handles reading aloud, replies and the find-my-phone ring.
 - Build:
@@ -65,3 +65,4 @@ Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis b
 - Hidden reader (`MainActivity.readDarwin`) returns page text + same-host links; `darwin.js` reads the start page, picks useful menu links (never logout/approve/delete…), Gemini summarises each page into title/summary/items/break days.
 - Unchanged pages skip Gemini (hash). New items pop up as cards. Refresh every 10 min while open. Data in `jm.darwin`.
 - Not yet tested against the real Darwinbox site: if its menu has no real <a href> links, only the given page is read.
+- Real Darwinbox facts (from the user's screenshots): menu is icon-only (no links, so discovery from Vibe fails). Attendance = /ms/time/<employee id>/attendance; calendar view by default, list view has a "Break Duration" column (duration per day, dates DD/MM/YYYY). The reader tries once to click the list-view icon (`LIST_VIEW`). The user's one link should be their attendance link.

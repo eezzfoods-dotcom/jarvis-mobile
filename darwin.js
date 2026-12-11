@@ -10,15 +10,25 @@ const mins = t => { const [h, m] = (t || '').split(':').map(Number); return h * 
 // Page text without "15h ago"-style times (they change every hour and would make every page look new), squeezed and capped,
 // so a page costs a few thousand tokens, not twenty thousand.
 export const squeeze = t => (t || '').replace(/\b\d+\s*(?:s|secs?|m|mins?|h|hrs?|hours?|d|days?|w|weeks?|mo|months?|y|years?)\s+ago\b|\bjust now\b/gi, '')
-  .replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim().slice(0, 8000);
+  .replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim().replace(/^([\s\S]{2000})[\s\S]+([\s\S]{6000})$/, '$1\n…\n$2');
 const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; };
 
 // One day's break total, counting an open break up to now when the day is today.
+// Darwinbox's attendance list gives a day's "Break Duration" (breakMin) rather than each break's start and end.
 export function total(day, now = new Date()) {
-  return (day.breaks || []).reduce((s, b) => {
+  if (!(day.breaks || []).length) return day.breakMin || 0;
+  return day.breaks.reduce((s, b) => {
     const end = b.end ? mins(b.end) : day.date === today() ? now.getHours() * 60 + now.getMinutes() : mins(b.start);
     return s + Math.max(0, end - mins(b.start));
   }, 0);
+}
+
+// "00:45", "0:45:10", "1h 5m", "45 min" → minutes; anything else → 0.
+export function duration(v) {
+  const s = String(v ?? '').trim(); let m;
+  if ((m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(s))) return +m[1] * 60 + +m[2] + Math.round((+m[3] || 0) / 60);
+  if ((m = /^(?:(\d+)\s*h(?:rs?|ours?)?)?\s*(?:(\d+)\s*m(?:in(?:ute)?s?)?)?$/i.exec(s)) && (m[1] || m[2])) return (+m[1] || 0) * 60 + (+m[2] || 0);
+  return 0;
 }
 
 export function parsePage(text) {
@@ -28,7 +38,7 @@ export function parsePage(text) {
     title: String(j.title || 'Darwinbox').slice(0, 60), summary: String(j.summary || ''), me: String(j.me || '').trim().slice(0, 60),
     items: (Array.isArray(j.items) ? j.items : []).map(String).filter(Boolean).slice(0, 20),
     days: (j.days || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d.date)).map(d => ({
-      date: d.date, in: ok(d.in) ? d.in : null, out: ok(d.out) ? d.out : null,
+      date: d.date, in: ok(d.in) ? d.in : null, out: ok(d.out) ? d.out : null, breakMin: duration(d.break),
       breaks: (d.breaks || []).filter(b => ok(b.start)).map(b => ({ start: b.start, end: ok(b.end) ? b.end : null })) })),
   };
 }
@@ -115,7 +125,8 @@ Reply with only JSON:
  "title": "short name of this page, e.g. Attendance, Leave, Holidays, Approvals, Payslip, Vibe",
  "summary": "one or two sentences on what matters to the user here; empty if nothing on the page is about them",
  "items": ["each separate thing about the user, one short line each, newest first, at most 20; [] if nothing"],
- "days": [only if the page shows attendance: {"date":"YYYY-MM-DD","in":"HH:MM or null","out":"HH:MM or null","breaks":[{"start":"HH:MM","end":"HH:MM or null if still on break"}]}]}
+ "days": [only if the page shows the user's attendance, one entry per day: {"date":"YYYY-MM-DD","in":"HH:MM or null","out":"HH:MM or null","break":"that day's total break duration as shown (Break Duration column), e.g. 00:45, or null","breaks":[{"start":"HH:MM","end":"HH:MM or null if still on break"}] or [] if only the duration is shown}]}
+Dates on Darwinbox are written DD/MM/YYYY.
 Use 24-hour times. Write items the same way each time so they can be compared.
 
 ${text}` }] }] }, LITE_FIRST);
@@ -173,7 +184,7 @@ ${text}` }] }] }, LITE_FIRST);
     if (!pages.length && !last.length) return 'Darwinbox: nothing read yet. If asked, say to open the Darwinbox panel and add pages.';
     return `From the user's own Darwinbox (company HR app), checked ${new Date(data.t).toLocaleString()}:\n`
       + pages.map(p => `## ${p.title}\n${p.summary}\n${p.items.map(i => '- ' + i).join('\n')}`).join('\n')
-      + (last.length ? '\n## Break timings\n' + last.map(d => `- ${d.date}${d.in ? ` (in ${d.in}, out ${d.out || 'not yet'})` : ''}: ${d.breaks.map(b => `${b.start}–${b.end || 'still on break'}`).join(', ') || 'no breaks'}; total ${hm(total(d))}`).join('\n') : '');
+      + (last.length ? '\n## Break timings\n' + last.map(d => `- ${d.date}${d.in ? ` (in ${d.in}, out ${d.out || 'not yet'})` : ''}: ${d.breaks.map(b => `${b.start}–${b.end || 'still on break'}`).join(', ') || (d.breakMin ? 'times not shown' : 'no breaks')}; total break ${hm(total(d))}`).join('\n') : '');
   });
 
   // Asked about Darwinbox when its information is missing or old: check it now, then answer again.
@@ -200,4 +211,4 @@ ${text}` }] }] }, LITE_FIRST);
   setInterval(() => { if (!document.hidden && Date.now() - data.t >= EVERY_MS) check(false); }, 60e3);
   if (st.dbDomain && Date.now() - data.t >= EVERY_MS) setTimeout(() => check(false), 5000);
 }
-window.__darwin = { total, parsePage, merge, fresh, pick, unpack, squeeze };
+window.__darwin = { total, parsePage, merge, fresh, pick, unpack, squeeze, duration };
