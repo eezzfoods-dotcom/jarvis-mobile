@@ -63,6 +63,7 @@ export const fresh = (before, now) => before ? now.filter(i => !before.includes(
 if (NATIVE?.darwinRead) {
   const ov = overlay('darwin', 'Darwinbox');
   const old = store.get('jm.breaks', null);   // 1.7 kept only break times
+  let done = 0, todo = 0;   // progress of the read in progress
   let data = store.get('jm.darwin', { pages: {}, days: old?.days || [], t: 0, note: '' }), busy = false;
   const urls = () => { try { return JSON.parse(NATIVE.darwinPages()); } catch (e) { return []; } };
   const keep = () => store.set('jm.darwin', data);
@@ -75,7 +76,7 @@ if (NATIVE?.darwinRead) {
         <td>${d.breaks.map(b => `${esc(b.start)}–${b.end ? esc(b.end) : '<b>now</b>'}`).join('<br>') || '—'}</td>
         <td>${hm(total(d))}${open ? ' <b>· on break</b>' : ''}</td></tr>`;
     }).join('');
-    ov.body.innerHTML = `<p><small>${data.t ? 'Checked ' + new Date(data.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Not checked yet'}${data.note ? ' · ' + esc(data.note) : ''}</small></p>
+    ov.body.innerHTML = `<p><small>${busy ? `Reading your Darwinbox… ${done} of ${todo} pages` : data.t ? 'Checked ' + new Date(data.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Not checked yet'}${data.note ? ' · ' + esc(data.note) : ''}</small></p>
       ${days ? `<h3>Breaks</h3><table><tr><th>Day</th><th>Breaks</th><th>Total</th></tr>${days}</table>` : ''}
       ${pages.map(([u, p]) => `<div class="frame" style="padding:10px;margin:8px 0"><h3>${esc(p.title)}</h3>
         ${p.summary ? `<p>${esc(p.summary)}</p>` : ''}${p.items.length ? `<ul>${p.items.slice(0, 10).map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}</div>`).join('')
@@ -126,11 +127,13 @@ ${text}` }] }] }, LITE_FIRST);
       const home = unpack(await read(root));
       if (home.flag === '__LOGIN__') data.note = 'Darwinbox logged you out: tap "Log in again"';
       else {
-        await use(root, home.text);
-        for (const u of pick(home.links, root)) {
+        const list = pick(home.links, root);
+        todo = list.length + 1; done = 1;
+        await use(root, home.text); draw();
+        for (const u of list) {
           const pg = unpack(await read(u));
           if (pg.flag === '__LOGIN__') { data.note = 'Darwinbox logged you out: tap "Log in again"'; break; }
-          await use(u, pg.text);
+          await use(u, pg.text); done++; draw();
         }
         data.t = Date.now();
       }
