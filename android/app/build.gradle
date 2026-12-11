@@ -7,8 +7,8 @@ android {
         applicationId 'com.eezz.jarvis'
         minSdk 29
         targetSdk 36
-        versionCode 7
-        versionName '1.6'
+        versionCode 8
+        versionName '1.7'
     }
     // The signing key lives outside the repo (never commit it): pass its path and passwords in the environment.
     signingConfigs {

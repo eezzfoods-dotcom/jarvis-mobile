@@ -49,6 +49,9 @@ public class MainActivity extends Activity {
     static final int BG = 0xff01070d;
 
     WebView web;
+    android.widget.FrameLayout frame;
+    WebView dbWeb;                       // reads the saved Darwinbox page out of sight, behind Jarvis
+    int dbJob;
     volatile boolean trusted;            // only our own page may use the bridge
     PermissionRequest pendingPerm;
     GeolocationPermissions.Callback geoCb;
@@ -78,7 +81,7 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setBackgroundColor(BG);
         web = new WebView(this);
         web.setBackgroundColor(BG);
-        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+        frame = new android.widget.FrameLayout(this);
         frame.setBackgroundColor(BG);
         frame.addView(web);
         if (Build.VERSION.SDK_INT >= 35) {   // Android 15+ draws apps edge to edge: keep the page clear of the status and nav bars
@@ -202,6 +205,24 @@ public class MainActivity extends Activity {
             if (!trusted) return;
             new Thread(() -> emit(id, "news", JSONObject.quote(CarService.headlines()))).start();
         }
+        /** Darwinbox: open the company's login inside Jarvis (DarwinActivity). domain like "acme.darwinbox.in". */
+        @JavascriptInterface public boolean darwinOpen(String domain) {
+            if (!trusted || domain == null) return false;
+            Uri u = Uri.parse("https://" + domain.trim().replaceFirst("(?i)^https?://", "").replaceFirst("/.*$", ""));
+            if (!DarwinActivity.darwinbox(u)) return false;
+            Uri saved = Uri.parse(MsgService.prefs(MainActivity.this).getString("dbUrl", ""));
+            String url = DarwinActivity.darwinbox(saved) && u.getHost().equalsIgnoreCase(saved.getHost()) ? saved.toString() : u.toString();
+            startActivity(new Intent(MainActivity.this, DarwinActivity.class).putExtra("url", url));
+            return true;
+        }
+        /** Reread the chosen Darwinbox page; emits its text, "__LOGIN__" when logged out, "__NOURL__" before setup. */
+        @JavascriptInterface public void darwinRead(String id) { if (trusted) runOnUiThread(() -> readDarwin(id)); }
+        /** Forget the page and the login (clears the in-app browser's cookies; Jarvis itself keeps its data in storage, not cookies). */
+        @JavascriptInterface public void darwinForget() {
+            if (!trusted) return;
+            MsgService.prefs(MainActivity.this).edit().remove("dbUrl").apply();
+            android.webkit.CookieManager.getInstance().removeAllCookies(null);
+        }
         @JavascriptInterface public void testRing() { if (trusted) MsgService.Ringer.ring(MainActivity.this); }
         @JavascriptInterface public void stopRing() { MsgService.Ringer.stop(); }
 
@@ -262,6 +283,43 @@ public class MainActivity extends Activity {
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id);
         }
         @JavascriptInterface public void ttsStop() { if (ttsReady) tts.stop(); }
+    }
+
+    void readDarwin(String id) {
+        String url = MsgService.prefs(this).getString("dbUrl", "");
+        if (!DarwinActivity.darwinbox(Uri.parse(url))) { emit(id, "text", JSONObject.quote("__NOURL__")); return; }
+        if (dbWeb == null) {
+            dbWeb = new WebView(this);
+            dbWeb.getSettings().setJavaScriptEnabled(true);
+            dbWeb.getSettings().setDomStorageEnabled(true);
+            dbWeb.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !"https".equals(r.getUrl().getScheme()); }
+            });
+            frame.addView(dbWeb, 0, new android.widget.FrameLayout.LayoutParams(-1, -1));   // full size so the page lays out, hidden behind Jarvis
+        }
+        final int job = ++dbJob;
+        final long t0 = System.currentTimeMillis();
+        final String[] last = {null};
+        final Runnable[] poll = new Runnable[1];
+        // The page fills in its data after loading: wait until its text stops changing (or 25 s).
+        poll[0] = () -> {
+            if (job != dbJob) return;
+            dbWeb.evaluateJavascript(DarwinActivity.GRAB, text -> {
+                if (job != dbJob) return;
+                boolean login = text != null && text.contains("__LOGIN__");
+                boolean settled = text != null && text.length() > 300 && text.equals(last[0]);
+                if (login || settled || System.currentTimeMillis() - t0 > 25000) {
+                    dbJob++;
+                    emit(id, "text", text == null ? "\"\"" : text);
+                    dbWeb.loadUrl("about:blank");
+                    return;
+                }
+                last[0] = text;
+                web.postDelayed(poll[0], 2000);
+            });
+        };
+        dbWeb.loadUrl(url);
+        web.postDelayed(poll[0], 3000);
     }
 
     String voicesJson() {
