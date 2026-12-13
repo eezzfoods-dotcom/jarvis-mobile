@@ -6,7 +6,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 
 ## Rules
 - Never commit API keys or the signing keystore. Keys live only on the phone (localStorage and SharedPreferences).
-- Bump the `sw.js` cache name (`jarvis-vNN`, now v43) on every web change, or phones keep old files.
+- Bump the `sw.js` cache name (`jarvis-vNN`, now v44) on every web change, or phones keep old files.
 - The user is in India and uses a Samsung phone. Install steps for a sideloaded APK:
   - Pause Play Protect, install, then turn it back on.
   - Settings → Apps → JARVIS → ⋮ → Allow restricted settings (needed for message access).
@@ -79,3 +79,4 @@ Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis b
 
 ## 2.3
 - New message announcement is just "Message received" (no name, no text; user asked).
+- Web: message announcements default to Never (`readMode` off; one-time switch via `st.quiet1`). New messages only show as a card. User asked for no voice at all.

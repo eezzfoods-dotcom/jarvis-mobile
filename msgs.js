@@ -18,7 +18,7 @@ if (NATIVE?.messages) {
     addCard(card('', `<h2>✉ ${esc(m.who)} · ${esc(m.app)}</h2><p>${esc(m.text)}</p><small>Say “reply to ${esc(m.who.split(/[ :]/)[0])} …” to answer</small>`));
   });
 
-  const fill = () => { $('#readMode').value = st.readMode || 'auto'; $('#findCode').value = st.findCode || ''; $('#msgAccess').textContent = NATIVE.msgAccess() ? '✓ Jarvis can see messages' : 'Allow Jarvis to see messages'; };
+  const fill = () => { $('#readMode').value = st.readMode || 'off'; $('#findCode').value = st.findCode || ''; $('#msgAccess').textContent = NATIVE.msgAccess() ? '✓ Jarvis can see messages' : 'Allow Jarvis to see messages'; };
   $('#gear').addEventListener('click', fill);
   $('#msgAccess').onclick = () => { NATIVE.openMsgAccess(); toast('Turn on JARVIS in the list. If Android says "Restricted setting", see the steps Claude gave you.'); };
   $('#testRing').onclick = () => { NATIVE.testRing(); toast('Ringing: open Jarvis again to stop it'); };
@@ -28,5 +28,6 @@ if (NATIVE?.messages) {
     Object.assign(st, { readMode: $('#readMode').value, findCode: code.length >= 4 ? code : '' }); save();
     NATIVE.setPrefs(st.readMode, st.findCode);
   });
-  NATIVE.setPrefs(st.readMode || 'auto', st.findCode || '');
+  if (!st.quiet1) { st.readMode = 'off'; st.quiet1 = 1; save(); }   // user asked: no voice for new messages, only the card on screen
+  NATIVE.setPrefs(st.readMode || 'off', st.findCode || '');
 }
