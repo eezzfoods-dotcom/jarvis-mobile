@@ -18,16 +18,15 @@ if (NATIVE?.messages) {
     addCard(card('', `<h2>✉ ${esc(m.who)} · ${esc(m.app)}</h2><p>${esc(m.text)}</p><small>Say “reply to ${esc(m.who.split(/[ :]/)[0])} …” to answer</small>`));
   });
 
-  const fill = () => { $('#readMode').value = st.readMode || 'off'; $('#findCode').value = st.findCode || ''; $('#msgAccess').textContent = NATIVE.msgAccess() ? '✓ Jarvis can see messages' : 'Allow Jarvis to see messages'; };
+  const fill = () => { $('#findCode').value = st.findCode || ''; $('#msgAccess').textContent = NATIVE.msgAccess() ? '✓ Jarvis can see messages' : 'Allow Jarvis to see messages'; };
   $('#gear').addEventListener('click', fill);
   $('#msgAccess').onclick = () => { NATIVE.openMsgAccess(); toast('Turn on JARVIS in the list. If Android says "Restricted setting", see the steps Claude gave you.'); };
   $('#testRing').onclick = () => { NATIVE.testRing(); toast('Ringing: open Jarvis again to stop it'); };
   $('#sheet').addEventListener('submit', () => {
     const code = $('#findCode').value.trim();
     if (code && code.length < 4) toast('The find-my-phone word needs at least 4 letters');
-    Object.assign(st, { readMode: $('#readMode').value, findCode: code.length >= 4 ? code : '' }); save();
-    NATIVE.setPrefs(st.readMode, st.findCode);
+    Object.assign(st, { findCode: code.length >= 4 ? code : '' }); save();
+    NATIVE.setPrefs('off', st.findCode);
   });
-  if (!st.quiet1) { st.readMode = 'off'; st.quiet1 = 1; save(); }   // user asked: no voice for new messages, only the card on screen
-  NATIVE.setPrefs(st.readMode || 'off', st.findCode || '');
+  NATIVE.setPrefs('off', st.findCode || '');   // new messages are never spoken (user asked); 'off' also silences older app versions
 }

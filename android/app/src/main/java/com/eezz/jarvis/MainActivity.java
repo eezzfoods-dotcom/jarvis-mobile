@@ -191,7 +191,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String reply(String to, String text) {
             return trusted ? MsgService.reply(MainActivity.this, to, text) : "not allowed";
         }
-        /** readMode: off | auto | always. findCode: the word that makes the phone ring (4+ letters, or empty for off). */
+        /** readMode: unused since 2.4 (new messages are never spoken). findCode: the word that makes the phone ring (4+ letters, or empty for off). */
         @JavascriptInterface public void setPrefs(String readMode, String findCode) {
             if (!trusted) return;
             MsgService.prefs(MainActivity.this).edit().putString("readMode", readMode).putString("findCode", findCode == null ? "" : findCode.trim()).apply();

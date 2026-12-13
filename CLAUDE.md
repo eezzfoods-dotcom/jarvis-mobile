@@ -6,7 +6,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 
 ## Rules
 - Never commit API keys or the signing keystore. Keys live only on the phone (localStorage and SharedPreferences).
-- Bump the `sw.js` cache name (`jarvis-vNN`, now v44) on every web change, or phones keep old files.
+- Bump the `sw.js` cache name (`jarvis-vNN`, now v45) on every web change, or phones keep old files.
 - The user is in India and uses a Samsung phone. Install steps for a sideloaded APK:
   - Pause Play Protect, install, then turn it back on.
   - Settings → Apps → JARVIS → ⋮ → Allow restricted settings (needed for message access).
@@ -27,9 +27,9 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 - Feature modules: `biz.js`, `watch.js` (watchlist), `meet.js` (meeting notes), `interp.js` (interpreter), `vault.js` (visual memory), `play.js` (tutor and story), `scan.js`, `home.js` (weather and briefing).
 
 ## Android app (`android/`)
-- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.3 (versionCode 14).
+- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.4 (versionCode 15).
 - `MainActivity`: a WebView that loads the live site, with the `JarvisNative` bridge (Spotify play, media keys, open intents, TTS and speech recognition, messages, ringer).
-- `MsgService`: NotificationListener for WhatsApp and SMS. Handles reading aloud, replies and the find-my-phone ring.
+- `MsgService`: NotificationListener for WhatsApp and SMS. Handles replies and the find-my-phone ring. Never speaks new messages (removed in 2.4).
 - Build:
   ```bash
   cd android && export ANDROID_HOME=/opt/android-sdk JARVIS_KEYSTORE=<keystore> JARVIS_KEY_PASS=<pass> && ./gradlew --no-daemon -q assembleRelease
@@ -80,3 +80,6 @@ Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis b
 ## 2.3
 - New message announcement is just "Message received" (no name, no text; user asked).
 - Web: message announcements default to Never (`readMode` off; one-time switch via `st.quiet1`). New messages only show as a card. User asked for no voice at all.
+
+## 2.4
+- User: "Stop reading the messages. It's annoying." MsgService TTS and `shouldRead` deleted; the "Announce messages" setting removed from ⚙. New messages only show as a card; read aloud only when asked ("read my messages"). Web still sends `setPrefs('off', ...)` so older APKs stay silent.

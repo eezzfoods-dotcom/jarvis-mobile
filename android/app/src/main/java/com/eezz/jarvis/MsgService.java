@@ -7,7 +7,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.AudioAttributes;
-import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.media.RingtoneManager;
@@ -16,7 +15,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
-import android.speech.tts.TextToSpeech;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -37,19 +35,12 @@ public class MsgService extends NotificationListenerService {
     static class Msg { String key, app, who, text; long t; Notification.Action reply; }
     static final List<Msg> recent = new ArrayList<>();          // newest last, at most 30
     static volatile boolean connected;
-    TextToSpeech tts;
-    volatile boolean ttsReady;
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("jarvis", MODE_PRIVATE); }
 
     @Override public void onListenerConnected() { connected = true; }
     @Override public void onListenerDisconnected() { connected = false; }
 
-    @Override public void onCreate() {
-        super.onCreate();
-        tts = new TextToSpeech(this, s -> ttsReady = s == TextToSpeech.SUCCESS);
-    }
-    @Override public void onDestroy() { if (tts != null) tts.shutdown(); super.onDestroy(); }
 
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
         if (!APPS.contains(sbn.getPackageName())) return;
@@ -74,7 +65,6 @@ public class MsgService extends NotificationListenerService {
         }
         MainActivity a = MainActivity.live;
         if (a != null) a.emit("msgs", "new", null);
-        if (shouldRead()) say("Message received");   // no name, no text: both are read only when asked ("read my messages")
     }
 
     static Notification.Action replyAction(Notification n) {
@@ -82,25 +72,6 @@ public class MsgService extends NotificationListenerService {
         for (Notification.Action a : n.actions)
             if (a.getRemoteInputs() != null && a.getRemoteInputs().length > 0) return a;
         return null;
-    }
-
-    /** "off", "auto" (only with the car, Bluetooth or wired earphones) or "always". */
-    boolean shouldRead() {
-        String mode = prefs(this).getString("readMode", "auto");
-        if (mode.equals("always")) return true;
-        if (!mode.equals("auto")) return false;
-        for (AudioDeviceInfo d : getSystemService(AudioManager.class).getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
-            int t = d.getType();
-            if (t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || t == AudioDeviceInfo.TYPE_WIRED_HEADSET
-                || t == AudioDeviceInfo.TYPE_USB_HEADSET || t == AudioDeviceInfo.TYPE_BLE_HEADSET) return true;
-        }
-        return false;
-    }
-
-    void say(String text) {
-        if (!ttsReady) return;
-        tts.setLanguage(langOf(text));
-        tts.speak(text, TextToSpeech.QUEUE_ADD, null, "msg" + System.nanoTime());
     }
 
     /** Pick the voice by the script the text is written in. */
