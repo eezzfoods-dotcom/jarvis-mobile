@@ -27,7 +27,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 - Feature modules: `biz.js`, `watch.js` (watchlist), `meet.js` (meeting notes), `interp.js` (interpreter), `vault.js` (visual memory), `play.js` (tutor and story), `scan.js`, `home.js` (weather and briefing).
 
 ## Android app (`android/`)
-- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.2 (versionCode 13).
+- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.3 (versionCode 14).
 - `MainActivity`: a WebView that loads the live site, with the `JarvisNative` bridge (Spotify play, media keys, open intents, TTS and speech recognition, messages, ringer).
 - `MsgService`: NotificationListener for WhatsApp and SMS. Handles reading aloud, replies and the find-my-phone ring.
 - Build:
@@ -76,3 +76,6 @@ Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis b
 - Gemini limits are per model, per minute AND per day. `generate()` keeps `rest[model]` (`restFor()` reads the 429: PerDay → until midnight Pacific, else retryDelay seconds). Only that model is skipped; the old global 10-min rest is gone. All resting → backup, or "Ready again in N s".
 - Groq prefers `groq/compound-mini` / `groq/compound` (built-in web search) — web and car. Untested against the real Groq API (blocked here).
 - Backup: an empty model answer tries the next model; Whisper hearing only noise returns `HEARD:` (app says "only background sound"); the HEARD line is added when the model leaves it out.
+
+## 2.3
+- New message announcement is just "Message received" (no name, no text; user asked).

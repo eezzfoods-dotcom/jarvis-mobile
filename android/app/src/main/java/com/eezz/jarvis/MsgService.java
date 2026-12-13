@@ -74,7 +74,7 @@ public class MsgService extends NotificationListenerService {
         }
         MainActivity a = MainActivity.live;
         if (a != null) a.emit("msgs", "new", null);
-        if (shouldRead()) say("Message received from " + w);   // name only: the text is read when asked ("read my messages")
+        if (shouldRead()) say("Message received");   // no name, no text: both are read only when asked ("read my messages")
     }
 
     static Notification.Action replyAction(Notification n) {
