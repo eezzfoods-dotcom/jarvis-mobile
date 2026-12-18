@@ -83,3 +83,10 @@ Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis b
 
 ## 2.4
 - User: "Stop reading the messages. It's annoying." MsgService TTS and `shouldRead` deleted; the "Announce messages" setting removed from ⚙. New messages only show as a card; read aloud only when asked ("read my messages"). Web still sends `setPrefs('off', ...)` so older APKs stay silent.
+
+## 2.5: home control and Sarathi (`house.js`), web only, no APK change
+- Settings ⚙: Home Assistant address + long-lived token (`st.ha`, `st.haTok`), Sarathi address + token (`st.sar`, `st.sarTok`). Phone only, like the other keys.
+- Reply lines: `HOME {"entity","do","brightness"}` runs a Home Assistant service; `SARATHI {"q"}` asks the agent system (`sarathi-agents/serve.py`, POST /ask) and shows a card + speaks.
+- Model output is untrusted: `checkHome` allows only light/switch/media_player/scene/script with listed services, on devices Home Assistant returned. Washer/door/motion sensors are read-only context. Locks and everything else are never controllable.
+- Both must be https (Tailscale serve). Home Assistant needs `http: cors_allowed_origins: [https://eezzfoods-dotcom.github.io]` in configuration.yaml. Sarathi allows that origin itself.
+- Not built: pop-up when the washer finishes or the bell rings (only while the app is open would work; needs Home Assistant notifications instead).

@@ -739,13 +739,15 @@ function openSettings() {
   $('#near').value = st.near === false ? '0' : '1';
   $('#motion').value = st.motion === false ? '0' : '1';
   $('#groq').value = st.groq || ''; $('#or').value = st.or || '';
+  for (const k of ['ha', 'haTok', 'sar', 'sarTok']) $('#' + k).value = st[k] || '';
   fillVoices(); $('#sheet').classList.add('on');
 }
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = fillVoices;
 $('#gear').onclick = openSettings;
 $('#sheet').onsubmit = e => {
   e.preventDefault();
-  Object.assign(st, { key: $('#key').value.trim(), voice: $('#voice').value, pc: $('#pc').value.trim(), lang: $('#lang').value, to: $('#to').value, lvoice: $('#lvoice').value, near: $('#near').value === '1', motion: $('#motion').value === '1', groq: $('#groq').value.trim(), or: $('#or').value.trim() });
+  Object.assign(st, { key: $('#key').value.trim(), voice: $('#voice').value, pc: $('#pc').value.trim(), lang: $('#lang').value, to: $('#to').value, lvoice: $('#lvoice').value, near: $('#near').value === '1', motion: $('#motion').value === '1', groq: $('#groq').value.trim(), or: $('#or').value.trim(),
+    ha: $('#ha').value.trim(), haTok: $('#haTok').value.trim(), sar: $('#sar').value.trim(), sarTok: $('#sarTok').value.trim() });
   save(); swapLabel(); $('#sheet').classList.remove('on'); setState('', 'Checking your keys…');
   checkKeys().then(t => { setState('', t); if (t.includes('✗')) toast('Key problem: ' + t); });
 };

@@ -329,6 +329,14 @@ small{color:var(--dim)}
   <input id="groq" type="password" autocomplete="off" placeholder="gsk_…">
   <label for="or">Second free backup: OpenRouter key (free at openrouter.ai)</label>
   <input id="or" type="password" autocomplete="off" placeholder="sk-or-…">
+  <label for="ha">Home Assistant address (https, e.g. your Tailscale link)</label>
+  <input id="ha" type="url" autocomplete="off" placeholder="https://home.your-tailnet.ts.net">
+  <label for="haTok">Home Assistant long-lived token (Profile → Security)</label>
+  <input id="haTok" type="password" autocomplete="off" placeholder="eyJ…">
+  <label for="sar">Sarathi address (https)</label>
+  <input id="sar" type="url" autocomplete="off" placeholder="https://sarathi.your-tailnet.ts.net">
+  <label for="sarTok">Sarathi token (SARATHI_TOKEN on your PC)</label>
+  <input id="sarTok" type="password" autocomplete="off">
   <label for="pc">PC Jarvis dashboard address (optional, home Wi-Fi)</label>
   <input id="pc" type="url" placeholder="http://192.168.1.10:8000">
   <div class="row"><button type="submit" class="go">Save</button><button type="button" data-close>Close</button></div>
@@ -352,5 +360,6 @@ small{color:var(--dim)}
 <script type="module" src="play.js"></script>
 <script type="module" src="msgs.js"></script>
 <script type="module" src="darwin.js"></script>
+<script type="module" src="house.js"></script>
 </body>
 </html>
