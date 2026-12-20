@@ -6,7 +6,9 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyPair;
 import java.security.MessageDigest;
+import java.security.Signature;
 import java.security.interfaces.RSAPublicKey;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -142,6 +144,47 @@ final class TvProto {
         byte[] o = new byte[b.length - i];
         System.arraycopy(b, i, o, 0, o.length);
         return o;
+    }
+
+    // ── the phone's certificate ─────────────────────────────────────────────
+    /**
+     * A self-signed X.509 certificate (CN=atvremote) for the phone's key, written by hand because Android has no public
+     * API for it. The TV only needs the key in it; pairing makes the TV trust this exact certificate.
+     */
+    static byte[] selfSignedCert(KeyPair kp, long nowMs) throws Exception {
+        byte[] alg = der(0x30, der(0x06, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0B), new byte[] { 0x05, 0x00 });  // sha256WithRSA
+        byte[] name = der(0x30, der(0x31, der(0x30, der(0x06, 0x55, 0x04, 0x03), der(0x0C, "atvremote".getBytes(StandardCharsets.UTF_8)))));
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyMMddHHmmss'Z'", java.util.Locale.ROOT);
+        f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        byte[] validity = der(0x30, der(0x17, f.format(new java.util.Date(nowMs - 86_400_000L)).getBytes(StandardCharsets.US_ASCII)),
+            der(0x17, f.format(new java.util.Date(nowMs + 20L * 365 * 86_400_000L)).getBytes(StandardCharsets.US_ASCII)));
+        byte[] tbs = der(0x30, der(0xA0, der(0x02, 2)), der(0x02, BigInteger.valueOf(nowMs).toByteArray()), alg, name, validity, name,
+            kp.getPublic().getEncoded());
+        Signature sig = Signature.getInstance("SHA256withRSA");
+        sig.initSign(kp.getPrivate());
+        sig.update(tbs);
+        byte[] s = sig.sign(), bits = new byte[s.length + 1];
+        System.arraycopy(s, 0, bits, 1, s.length);
+        return der(0x30, tbs, alg, der(0x03, bits));
+    }
+
+    private static byte[] der(int tag, int... body) {
+        byte[] b = new byte[body.length];
+        for (int i = 0; i < body.length; i++) b[i] = (byte) body[i];
+        return der(tag, b);
+    }
+
+    private static byte[] der(int tag, byte[]... parts) {
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        for (byte[] p : parts) body.write(p, 0, p.length);
+        int n = body.size();
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        o.write(tag);
+        if (n < 128) o.write(n);
+        else if (n < 256) { o.write(0x81); o.write(n); }
+        else { o.write(0x82); o.write(n >> 8); o.write(n & 0xFF); }
+        o.write(body.toByteArray(), 0, n);
+        return o.toByteArray();
     }
 
     // ── remote messages (port 6466) ─────────────────────────────────────────

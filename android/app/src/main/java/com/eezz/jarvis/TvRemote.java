@@ -12,7 +12,6 @@ import org.json.JSONObject;
 
 import java.io.DataInputStream;
 import java.io.OutputStream;
-import java.math.BigInteger;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.security.KeyPairGenerator;
@@ -22,7 +21,6 @@ import java.security.Principal;
 import java.security.PrivateKey;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.RSAPublicKey;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -43,7 +41,7 @@ import javax.security.auth.x500.X500Principal;
 final class TvRemote {
     private TvRemote() {}
 
-    private static final String ALIAS = "jarvis-tv";
+    private static final String ALIAS = "atvremote";  // the key manager's name for our one key
     private static final int PAIR_PORT = 6467, REMOTE_PORT = 6466;
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("tv", Context.MODE_PRIVATE); }
@@ -52,24 +50,52 @@ final class TvRemote {
     static String paired(Context c) { return prefs(c).getString("host", ""); }
 
     // ── the phone's key and TLS ─────────────────────────────────────────────
-    private static KeyStore keys() throws Exception {
+    // A software RSA key: TLS client auth with a hardware-keystore RSA key fails in Conscrypt on real phones
+    // ("RSA routines: internal error"). The private key is stored encrypted with an AES key that never leaves the keystore.
+    private static final String WRAP = "jarvis-tv-wrap";
+    private static PrivateKey myKey;
+    private static X509Certificate myCert;
+
+    private static javax.crypto.SecretKey wrapKey() throws Exception {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);
-        if (!ks.containsAlias(ALIAS)) {
-            KeyPairGenerator g = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore");
-            long now = System.currentTimeMillis();
-            g.initialize(new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
-                .setKeySize(2048)
-                .setCertificateSubject(new X500Principal("CN=atvremote"))
-                .setCertificateSerialNumber(BigInteger.valueOf(now))
-                .setCertificateNotBefore(new Date(now - 86_400_000L))
-                .setCertificateNotAfter(new Date(now + 20L * 365 * 86_400_000L))
-                .setDigests(KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA384, KeyProperties.DIGEST_SHA512)
-                .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1, KeyProperties.SIGNATURE_PADDING_RSA_PSS)
-                .build());
-            g.generateKeyPair();
+        if (ks.containsAlias("jarvis-tv")) ks.deleteEntry("jarvis-tv");  // the 2.6.0 hardware key, which could not do TLS
+        if (!ks.containsAlias(WRAP)) {
+            javax.crypto.KeyGenerator g = javax.crypto.KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+            g.init(new KeyGenParameterSpec.Builder(WRAP, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
+            g.generateKey();
         }
-        return ks;
+        return (javax.crypto.SecretKey) ks.getKey(WRAP, null);
+    }
+
+    private static synchronized void loadKeys(Context c) throws Exception {
+        if (myKey != null) return;
+        SharedPreferences p = prefs(c);
+        String sealed = p.getString("key", ""), cert = p.getString("cert", "");
+        java.security.cert.CertificateFactory cf = java.security.cert.CertificateFactory.getInstance("X.509");
+        if (!sealed.isEmpty() && !cert.isEmpty()) {
+            byte[] box = android.util.Base64.decode(sealed, android.util.Base64.NO_WRAP);
+            javax.crypto.Cipher ci = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            ci.init(javax.crypto.Cipher.DECRYPT_MODE, wrapKey(), new javax.crypto.spec.GCMParameterSpec(128, box, 0, 12));
+            byte[] pk = ci.doFinal(box, 12, box.length - 12);
+            myKey = java.security.KeyFactory.getInstance("RSA").generatePrivate(new java.security.spec.PKCS8EncodedKeySpec(pk));
+            myCert = (X509Certificate) cf.generateCertificate(new java.io.ByteArrayInputStream(android.util.Base64.decode(cert, android.util.Base64.NO_WRAP)));
+            return;
+        }
+        KeyPairGenerator g = KeyPairGenerator.getInstance("RSA");
+        g.initialize(2048);
+        java.security.KeyPair kp = g.generateKeyPair();
+        byte[] der = TvProto.selfSignedCert(kp, System.currentTimeMillis());
+        javax.crypto.Cipher ci = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+        ci.init(javax.crypto.Cipher.ENCRYPT_MODE, wrapKey());
+        byte[] iv = ci.getIV(), enc = ci.doFinal(kp.getPrivate().getEncoded()), box = new byte[iv.length + enc.length];
+        System.arraycopy(iv, 0, box, 0, iv.length);
+        System.arraycopy(enc, 0, box, iv.length, enc.length);
+        p.edit().putString("key", android.util.Base64.encodeToString(box, android.util.Base64.NO_WRAP))
+            .putString("cert", android.util.Base64.encodeToString(der, android.util.Base64.NO_WRAP)).apply();
+        myKey = kp.getPrivate();
+        myCert = (X509Certificate) cf.generateCertificate(new java.io.ByteArrayInputStream(der));
     }
 
     /** Holds the TV certificate seen in the handshake; checked against the paired one after connecting. */
@@ -81,10 +107,10 @@ final class TvRemote {
         @Override public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
     }
 
-    private static SSLSocket connect(String host, int port, Seen seen) throws Exception {
-        KeyStore ks = keys();
-        PrivateKey key = (PrivateKey) ks.getKey(ALIAS, null);
-        X509Certificate cert = (X509Certificate) ks.getCertificate(ALIAS);
+    private static SSLSocket connect(Context c, String host, int port, Seen seen) throws Exception {
+        loadKeys(c);
+        PrivateKey key = myKey;
+        X509Certificate cert = myCert;
         X509ExtendedKeyManager km = new X509ExtendedKeyManager() {
             @Override public String chooseClientAlias(String[] t, Principal[] i, Socket s) { return ALIAS; }
             @Override public String chooseEngineClientAlias(String[] t, Principal[] i, SSLEngine e) { return ALIAS; }
@@ -164,7 +190,7 @@ final class TvRemote {
         try {
             if (host == null || !host.matches("[0-9a-fA-F.:]{3,45}")) return "that doesn't look like an IP address";
             Seen seen = new Seen();
-            SSLSocket s = connect(host, PAIR_PORT, seen);
+            SSLSocket s = connect(c, host, PAIR_PORT, seen);
             DataInputStream in = new DataInputStream(s.getInputStream());
             OutputStream out = s.getOutputStream();
             TvProto.write(out, TvProto.pairingRequest("Jarvis"));
@@ -178,7 +204,8 @@ final class TvRemote {
             return "ok";
         } catch (Exception e) {
             closePairing();
-            return "couldn't reach the TV: " + e.getMessage();
+            String m = String.valueOf(e.getMessage());
+            return "couldn't reach the TV: " + (m.length() > 120 ? m.substring(0, 120) + "…" : m);
         }
     }
 
@@ -186,7 +213,8 @@ final class TvRemote {
     static synchronized String pairFinish(Context c, String code) {
         if (pairSock == null || pairTv == null) return "start pairing again";
         try {
-            RSAPublicKey mine = (RSAPublicKey) keys().getCertificate(ALIAS).getPublicKey();
+            loadKeys(c);
+            RSAPublicKey mine = (RSAPublicKey) myCert.getPublicKey();
             byte[] secret = TvProto.secret(mine, (RSAPublicKey) pairTv.getPublicKey(), code);
             if (secret == null) return "wrong code — check the 6 characters on the TV";
             TvProto.write(pairSock.getOutputStream(), TvProto.pairingSecret(secret));
@@ -206,7 +234,7 @@ final class TvRemote {
         pairSock = null; pairTv = null; pairHost = null;
     }
 
-    static void forget(Context c) { prefs(c).edit().clear().apply(); Conn.close(); }
+    static void forget(Context c) { prefs(c).edit().remove("host").remove("pin").apply(); Conn.close(); }
 
     // ── remote control ──────────────────────────────────────────────────────
     /** One open connection to the TV, kept while it lasts; a reader thread answers the TV's pings. */
@@ -223,7 +251,7 @@ final class TvRemote {
             String host = paired(c), pin = prefs(c).getString("pin", "");
             if (host.isEmpty()) throw new Exception("pair the TV first");
             Seen seen = new Seen();
-            SSLSocket s = connect(host, REMOTE_PORT, seen);
+            SSLSocket s = connect(c, host, REMOTE_PORT, seen);
             if (seen.cert == null || !fingerprint(seen.cert).equals(pin)) {
                 s.close();
                 throw new Exception("this isn't the TV you paired — pair again in ⚙");
