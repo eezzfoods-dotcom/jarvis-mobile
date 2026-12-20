@@ -27,7 +27,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 - Feature modules: `biz.js`, `watch.js` (watchlist), `meet.js` (meeting notes), `interp.js` (interpreter), `vault.js` (visual memory), `play.js` (tutor and story), `scan.js`, `home.js` (weather and briefing).
 
 ## Android app (`android/`)
-- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.6 (versionCode 16).
+- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.6.1 (versionCode 17).
 - `MainActivity`: a WebView that loads the live site, with the `JarvisNative` bridge (Spotify play, media keys, open intents, TTS and speech recognition, messages, ringer).
 - `MsgService`: NotificationListener for WhatsApp and SMS. Handles replies and the find-my-phone ring. Never speaks new messages (removed in 2.4).
 - Build:
@@ -93,7 +93,7 @@ Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis b
 
 ## 2.6: Google TV remote (`TvRemote.java`, `TvProto.java`, `tv.js`, `tvrules.js`)
 - The phone controls the Toshiba Google TV directly on the home Wi-Fi with Google's TV remote protocol: pairing on port 6467 (6-character code on the TV), commands on 6466. No PC or Home Assistant.
-- The phone's key lives in the Android keystore (alias `jarvis-tv`); after pairing the TV's certificate fingerprint is pinned in prefs `tv`.
+- 2.6.1: the phone's TLS key is a software RSA key + hand-made cert (`TvProto.selfSignedCert`), stored AES-GCM-encrypted with keystore key `jarvis-tv-wrap` (a hardware keystore RSA key failed TLS client auth in Conscrypt: "RSA routines internal error"). After pairing the TV's certificate fingerprint is pinned in prefs `tv`.
 - Reply line `TVREMOTE {"power":"on"|"off"}` / `{"key":"VOLUME_UP","times":3}` / `{"app":"netflix"}`; checked by `checkTv` (tvrules.js) and again in Java. Power uses WAKEUP/SLEEP keys, never toggling POWER.
 - ⚙ → "Pair the TV" finds TVs by mDNS (`_androidtvremote2._tcp`), else asks for the IP.
 - Protocol bytes and the pairing secret were checked against the Python `androidtvremote2` library; not yet tested on the real TV.
