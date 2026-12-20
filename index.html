@@ -337,6 +337,9 @@ small{color:var(--dim)}
   <input id="sar" type="url" autocomplete="off" placeholder="https://sarathi.your-tailnet.ts.net">
   <label for="sarTok">Sarathi token (SARATHI_TOKEN on your PC)</label>
   <input id="sarTok" type="password" autocomplete="off">
+  <label for="tvPair">Google TV (phone and TV on the same Wi-Fi)</label>
+  <div class="row"><button type="button" id="tvPair">Pair the TV</button><button type="button" id="tvForget">Forget the TV</button></div>
+  <small id="tvState"></small>
   <label for="pc">PC Jarvis dashboard address (optional, home Wi-Fi)</label>
   <input id="pc" type="url" placeholder="http://192.168.1.10:8000">
   <div class="row"><button type="submit" class="go">Save</button><button type="button" data-close>Close</button></div>
@@ -361,5 +364,6 @@ small{color:var(--dim)}
 <script type="module" src="msgs.js"></script>
 <script type="module" src="darwin.js"></script>
 <script type="module" src="house.js"></script>
+<script type="module" src="tv.js"></script>
 </body>
 </html>

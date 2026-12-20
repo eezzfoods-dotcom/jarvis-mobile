@@ -229,6 +229,19 @@ public class MainActivity extends Activity {
             MsgService.prefs(MainActivity.this).edit().remove("dbUrl").remove("dbUrls").apply();
             android.webkit.CookieManager.getInstance().removeAllCookies(null);
         }
+        // Google TV remote on the home Wi-Fi (TvRemote). Results come back as "tv" events.
+        @JavascriptInterface public void tvFind(String id) { if (trusted) TvRemote.find(MainActivity.this, json -> emit(id, "tv", JSONObject.quote(json))); }
+        @JavascriptInterface public void tvPair(String id, String host) {
+            if (trusted) new Thread(() -> emit(id, "tv", JSONObject.quote(TvRemote.pairStart(MainActivity.this, host)))).start();
+        }
+        @JavascriptInterface public void tvCode(String id, String code) {
+            if (trusted) new Thread(() -> emit(id, "tv", JSONObject.quote(TvRemote.pairFinish(MainActivity.this, code)))).start();
+        }
+        @JavascriptInterface public void tvSend(String id, String json) {
+            if (trusted) new Thread(() -> emit(id, "tv", JSONObject.quote(TvRemote.command(MainActivity.this, json)))).start();
+        }
+        @JavascriptInterface public String tvHost() { return trusted ? TvRemote.paired(MainActivity.this) : ""; }
+        @JavascriptInterface public void tvForget() { if (trusted) TvRemote.forget(MainActivity.this); }
         @JavascriptInterface public void testRing() { if (trusted) MsgService.Ringer.ring(MainActivity.this); }
         @JavascriptInterface public void stopRing() { MsgService.Ringer.stop(); }
 
