@@ -52,6 +52,10 @@ public class MsgService extends NotificationListenerService {
         String w = who.toString(), t = text.toString();
         if (t.matches("(?i)\\d+ new messages?|checking for new messages|.*calling.*")) return;
 
+        if (!sbn.getPackageName().contains("whatsapp")) {   // bank / UPI SMS: amount and payee go to Sarathi for Kuberan
+            CharSequence big = x.getCharSequence(Notification.EXTRA_BIG_TEXT);
+            Money.send(this, w, big != null ? big.toString() : t, sbn.getPostTime());
+        }
         String code = prefs(this).getString("findCode", "");
         if (code.length() >= 4 && t.toLowerCase(Locale.ROOT).contains(code.toLowerCase(Locale.ROOT))) { Ringer.ring(this); return; }
 

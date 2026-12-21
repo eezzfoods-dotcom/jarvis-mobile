@@ -6,7 +6,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 
 ## Rules
 - Never commit API keys or the signing keystore. Keys live only on the phone (localStorage and SharedPreferences).
-- Bump the `sw.js` cache name (`jarvis-vNN`, now v47) on every web change, or phones keep old files.
+- Bump the `sw.js` cache name (`jarvis-vNN`, now v48) on every web change, or phones keep old files.
 - The user is in India and uses a Samsung phone. Install steps for a sideloaded APK:
   - Pause Play Protect, install, then turn it back on.
   - Settings → Apps → JARVIS → ⋮ → Allow restricted settings (needed for message access).
@@ -27,7 +27,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 - Feature modules: `biz.js`, `watch.js` (watchlist), `meet.js` (meeting notes), `interp.js` (interpreter), `vault.js` (visual memory), `play.js` (tutor and story), `scan.js`, `home.js` (weather and briefing).
 
 ## Android app (`android/`)
-- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.6.1 (versionCode 17).
+- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.7 (versionCode 18).
 - `MainActivity`: a WebView that loads the live site, with the `JarvisNative` bridge (Spotify play, media keys, open intents, TTS and speech recognition, messages, ringer).
 - `MsgService`: NotificationListener for WhatsApp and SMS. Handles replies and the find-my-phone ring. Never speaks new messages (removed in 2.4).
 - Build:
@@ -98,3 +98,7 @@ Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis b
 - ⚙ → "Pair the TV" finds TVs by mDNS (`_androidtvremote2._tcp`), else asks for the IP.
 - Protocol bytes and the pairing secret were checked against the Python `androidtvremote2` library; not yet tested on the real TV.
 - Building without the SDK here: the `apk` workflow builds on GitHub and pushes the unsigned APK plus Google's apksigner.jar to the `apk-build` branch; sign locally with the keystore (`apksigner sign --ks …`) and check the signer SHA-256 is 4f348ad6…b50b.
+
+## 2.7: bank / UPI SMS to Kuberan (`Money.java`)
+- MsgService passes every SMS notification (big text) to `Money.send`: only text with an amount and a debit/credit word, never OTP/"do not share", goes to `<st.sar>/txn` with `st.sarTok` (https only). `setCar` now also carries `sar`, `sarTok`.
+- The Sarathi worker (sarathi-agents/sarathi-cloud) parses amount + payee with rules (no AI), keeps 60 days in KV, adds "UPI and transfers" to the 8:30 pm Telegram report. Telegram `/jarvis` gives the address and token for ⚙.
