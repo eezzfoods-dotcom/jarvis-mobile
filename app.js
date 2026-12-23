@@ -50,7 +50,7 @@ export function save() {
     localStorage.setItem('jm.memory', JSON.stringify(mem));
     localStorage.setItem('jm.reminders', JSON.stringify(rems.slice(-200)));
     // The car screen (Android Auto) answers without this page, so it gets its own copy of what it needs.
-    NATIVE?.setCar?.(JSON.stringify({ key: st.key || '', groq: st.groq || '', sar: st.sar || '', sarTok: st.sarTok || '', facts: mem.map(m => m.fact).slice(-30),
+    NATIVE?.setCar?.(JSON.stringify({ key: st.key || '', groq: st.groq || '', sar: st.sar || '', sarTok: st.sarTok || '', wa: st.waFollow || '', facts: mem.map(m => m.fact).slice(-30),
       place: load('jm.wx', null)?.place || '' }));
   } catch (e) {}
 }
@@ -739,7 +739,7 @@ function openSettings() {
   $('#near').value = st.near === false ? '0' : '1';
   $('#motion').value = st.motion === false ? '0' : '1';
   $('#groq').value = st.groq || ''; $('#or').value = st.or || '';
-  for (const k of ['ha', 'haTok', 'sar', 'sarTok']) $('#' + k).value = st[k] || '';
+  for (const k of ['ha', 'haTok', 'sar', 'sarTok', 'waFollow']) $('#' + k).value = st[k] || '';
   fillVoices(); $('#sheet').classList.add('on');
 }
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = fillVoices;
@@ -747,7 +747,7 @@ $('#gear').onclick = openSettings;
 $('#sheet').onsubmit = e => {
   e.preventDefault();
   Object.assign(st, { key: $('#key').value.trim(), voice: $('#voice').value, pc: $('#pc').value.trim(), lang: $('#lang').value, to: $('#to').value, lvoice: $('#lvoice').value, near: $('#near').value === '1', motion: $('#motion').value === '1', groq: $('#groq').value.trim(), or: $('#or').value.trim(),
-    ha: $('#ha').value.trim(), haTok: $('#haTok').value.trim(), sar: $('#sar').value.trim(), sarTok: $('#sarTok').value.trim() });
+    ha: $('#ha').value.trim(), haTok: $('#haTok').value.trim(), sar: $('#sar').value.trim(), sarTok: $('#sarTok').value.trim(), waFollow: $('#waFollow').value.trim() });
   save(); swapLabel(); $('#sheet').classList.remove('on'); setState('', 'Checking your keys…');
   checkKeys().then(t => { setState('', t); if (t.includes('✗')) toast('Key problem: ' + t); });
 };

@@ -6,7 +6,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 
 ## Rules
 - Never commit API keys or the signing keystore. Keys live only on the phone (localStorage and SharedPreferences).
-- Bump the `sw.js` cache name (`jarvis-vNN`, now v48) on every web change, or phones keep old files.
+- Bump the `sw.js` cache name (`jarvis-vNN`, now v49) on every web change, or phones keep old files.
 - The user is in India and uses a Samsung phone. Install steps for a sideloaded APK:
   - Pause Play Protect, install, then turn it back on.
   - Settings → Apps → JARVIS → ⋮ → Allow restricted settings (needed for message access).
@@ -27,7 +27,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 - Feature modules: `biz.js`, `watch.js` (watchlist), `meet.js` (meeting notes), `interp.js` (interpreter), `vault.js` (visual memory), `play.js` (tutor and story), `scan.js`, `home.js` (weather and briefing).
 
 ## Android app (`android/`)
-- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.7 (versionCode 18).
+- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.8 (versionCode 19).
 - `MainActivity`: a WebView that loads the live site, with the `JarvisNative` bridge (Spotify play, media keys, open intents, TTS and speech recognition, messages, ringer).
 - `MsgService`: NotificationListener for WhatsApp and SMS. Handles replies and the find-my-phone ring. Never speaks new messages (removed in 2.4).
 - Build:
@@ -102,3 +102,7 @@ Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis b
 ## 2.7: bank / UPI SMS to Kuberan (`Money.java`)
 - MsgService passes every SMS notification (big text) to `Money.send`: only text with an amount and a debit/credit word, never OTP/"do not share", goes to `<st.sar>/txn` with `st.sarTok` (https only). `setCar` now also carries `sar`, `sarTok`.
 - The Sarathi worker (sarathi-agents/sarathi-cloud) parses amount + payee with rules (no AI), keeps 60 days in KV, adds "UPI and transfers" to the 8:30 pm Telegram report. Telegram `/jarvis` gives the address and token for ⚙.
+
+## 2.8: followed WhatsApp chats to Sarathi
+- ⚙ "WhatsApp chats Sarathi follows" (`st.waFollow`, comma list) goes to native via `setCar` as `wa`. `MsgService` passes WhatsApp notifications to `Money.sendChat`; `Money.followed` matches the chat name (EXTRA_CONVERSATION_TITLE, else title minus "(N messages)" and ": sender") case-insensitively, names of 3+ letters only. Matching chats POST `{chat, from, text, at}` to `<sar>/wa`; others never leave the phone; OTP-looking text is dropped.
+- Worker keeps 14 days, alerts at once when a message mentions Vijay or "urgent/asap", and summarises the day's chats in the 8:30 pm report.

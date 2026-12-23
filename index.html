@@ -334,9 +334,11 @@ small{color:var(--dim)}
   <label for="haTok">Home Assistant long-lived token (Profile → Security)</label>
   <input id="haTok" type="password" autocomplete="off" placeholder="eyJ…">
   <label for="sar">Sarathi address (https)</label>
-  <input id="sar" type="url" autocomplete="off" placeholder="https://sarathi.your-tailnet.ts.net">
-  <label for="sarTok">Sarathi token (SARATHI_TOKEN on your PC)</label>
+  <input id="sar" type="url" autocomplete="off" placeholder="https://sarathi.….workers.dev">
+  <label for="sarTok">Sarathi token (send /jarvis to the Telegram bot)</label>
   <input id="sarTok" type="password" autocomplete="off">
+  <label for="waFollow">WhatsApp chats Sarathi follows (names, comma-separated; only these are sent)</label>
+  <input id="waFollow" type="text" autocomplete="off" placeholder="TTFOWA Committee, Family">
   <label for="tvPair">Google TV (phone and TV on the same Wi-Fi)</label>
   <div class="row"><button type="button" id="tvPair">Pair the TV</button><button type="button" id="tvForget">Forget the TV</button></div>
   <small id="tvState"></small>

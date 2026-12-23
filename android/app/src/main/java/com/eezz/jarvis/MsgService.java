@@ -55,6 +55,9 @@ public class MsgService extends NotificationListenerService {
         if (!sbn.getPackageName().contains("whatsapp")) {   // bank / UPI SMS: amount and payee go to Sarathi for Kuberan
             CharSequence big = x.getCharSequence(Notification.EXTRA_BIG_TEXT);
             Money.send(this, w, big != null ? big.toString() : t, sbn.getPostTime());
+        } else {   // only the WhatsApp chats the user listed in ⚙ go to Sarathi
+            CharSequence conv = x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
+            Money.sendChat(this, conv != null ? conv.toString() : w, w, t, sbn.getPostTime());
         }
         String code = prefs(this).getString("findCode", "");
         if (code.length() >= 4 && t.toLowerCase(Locale.ROOT).contains(code.toLowerCase(Locale.ROOT))) { Ringer.ring(this); return; }
