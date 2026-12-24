@@ -242,6 +242,22 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String tvHost() { return trusted ? TvRemote.paired(MainActivity.this) : ""; }
         @JavascriptInterface public void tvForget() { if (trusted) TvRemote.forget(MainActivity.this); }
+        /** Pilot: "on" if the accessibility service is enabled. */
+        @JavascriptInterface public String pilotState() { return trusted && PilotService.live != null ? (PilotService.running ? "running" : "on") : "off"; }
+        @JavascriptInterface public void pilotSettings() {
+            if (trusted) startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+        @JavascriptInterface public void pilot(String id, String goal) {
+            if (!trusted) return;
+            PilotService p = PilotService.live;
+            if (p == null) { emit(id, "pilot", JSONObject.quote("off|Turn on JARVIS Pilot in Accessibility settings first.")); return; }
+            String key;
+            try { key = new JSONObject(MsgService.prefs(MainActivity.this).getString("car", "{}")).optString("key"); } catch (Exception e) { key = ""; }
+            if (key.isEmpty()) { emit(id, "pilot", JSONObject.quote("error|Add your Gemini key in ⚙ first.")); return; }
+            final String k = key;
+            new Thread(() -> p.run(goal, k, (type, text) -> emit(id, "pilot", JSONObject.quote(type + "|" + text)))).start();
+        }
+        @JavascriptInterface public void pilotStop() { PilotService.stop = true; }
         @JavascriptInterface public void testRing() { if (trusted) MsgService.Ringer.ring(MainActivity.this); }
         @JavascriptInterface public void stopRing() { MsgService.Ringer.stop(); }
 
