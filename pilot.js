@@ -43,5 +43,7 @@ if (can) {
     'Only when he asks you to do it on the phone ("pilot", "open YouTube and play…", "scroll down in Instagram"). Never for payments, banking, passwords or codes. ' +
     'Pilot shows each step, asks before sending or posting, and he can press Stop. Say in a few words that you are starting.');
   ext.lines.PILOT = pilot;
-  ext.context.push(() => NATIVE.pilotState() === 'off' ? 'Pilot is installed but turned off: if he asks you to use the phone for him, say to turn it on in ⚙ first.' : 'Pilot is on, so PILOT lines work.');
+  ext.context.push(() => NATIVE.pilotState() === 'off' ? 'Pilot is installed but turned off: if he asks you to use the phone for him, say to turn it on in ⚙ first.'
+    : 'Pilot is ON. To send a WhatsApp or SMS message, or do anything inside an app, use a PILOT line (not an ACTION link or a confirm card). ' +
+      'Put the contact name and his exact words in the goal, e.g. PILOT {"goal":"Send WhatsApp to Siva: reaching in 10 mins"}.');
 }

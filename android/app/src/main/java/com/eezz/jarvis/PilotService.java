@@ -74,7 +74,9 @@ public class PilotService extends AccessibilityService {
                 int id = a.optInt("id", -1);
                 AccessibilityNodeInfo n = id >= 0 && id < nodes.size() ? nodes.get(id) : null;
                 String target = n == null ? "" : text(n);
-                if ((act.equals("tap") || act.equals("type")) && PilotRules.risky(target, a.optBoolean("risky"))) {
+                if (act.equals("tap") && PilotRules.quickSend(pkg, target, goal)) {
+                    if (!countdown("Sending in %d s…  (tap Cancel to stop)", 4)) { out.say("stopped", "Cancelled, nothing was sent."); break; }
+                } else if ((act.equals("tap") || act.equals("type")) && PilotRules.risky(target, a.optBoolean("risky"))) {
                     if (!confirm("Pilot wants to tap \"" + target + "\". Do it?")) { out.say("stopped", "OK, I didn't tap \"" + target + "\". Stopped."); break; }
                 }
                 boolean ok = act(act, n, a);
@@ -231,6 +233,19 @@ public class PilotService extends AccessibilityService {
             if (panel != null) try { ((WindowManager) getSystemService(Context.WINDOW_SERVICE)).removeView(panel); } catch (Exception ignored) { }
             panel = null;
         });
+    }
+
+    /** For a message he dictated: counts down on the panel with Cancel; no answer means go ahead. */
+    boolean countdown(String fmt, int secs) throws InterruptedException {
+        answer = null;
+        ui.post(() -> { if (no != null) no.setText("Cancel"); });
+        for (int s = secs; s > 0 && answer == null && !stop; s--) {
+            final int left = s;
+            ui.post(() -> { if (line != null) line.setText(String.format(Locale.ROOT, fmt, left)); });
+            Thread.sleep(1000);
+        }
+        ui.post(() -> { if (no != null) no.setText("Stop"); });
+        return answer == null && !stop;
     }
 
     /** Shows the question with Yes/No and waits up to 60 s; no answer means No. */

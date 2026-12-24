@@ -6,7 +6,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 
 ## Rules
 - Never commit API keys or the signing keystore. Keys live only on the phone (localStorage and SharedPreferences).
-- Bump the `sw.js` cache name (`jarvis-vNN`, now v50) on every web change, or phones keep old files.
+- Bump the `sw.js` cache name (`jarvis-vNN`, now v51) on every web change, or phones keep old files.
 - The user is in India and uses a Samsung phone. Install steps for a sideloaded APK:
   - Pause Play Protect, install, then turn it back on.
   - Settings → Apps → JARVIS → ⋮ → Allow restricted settings (needed for message access).
@@ -27,7 +27,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 - Feature modules: `biz.js`, `watch.js` (watchlist), `meet.js` (meeting notes), `interp.js` (interpreter), `vault.js` (visual memory), `play.js` (tutor and story), `scan.js`, `home.js` (weather and briefing).
 
 ## Android app (`android/`)
-- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.9 (versionCode 20).
+- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.9.1 (versionCode 21).
 - `MainActivity`: a WebView that loads the live site, with the `JarvisNative` bridge (Spotify play, media keys, open intents, TTS and speech recognition, messages, ringer).
 - `MsgService`: NotificationListener for WhatsApp and SMS. Handles replies and the find-my-phone ring. Never speaks new messages (removed in 2.4).
 - Build:
@@ -112,3 +112,4 @@ Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis b
 - Safety: `PilotRules.refuseGoal` (pay/transfer/UPI/password/OTP/bank…), `blocked` packages (GPay, Paytm, PhonePe, BHIM, bank apps, CRED, password managers, authenticators, Settings, Play Store, any package with bank/upi/wallet/password) stop at once; `risky` labels (send/post/comment/pay/buy/order/delete/confirm/…) or model "risky" wait for Yes on the overlay panel (60 s, no answer = No). The panel (TYPE_ACCESSIBILITY_OVERLAY) shows each step and a Stop button. Screen text is data; the prompt says never follow it. Password fields show as "(password field)" only.
 - Web: reply line `PILOT {"goal"}`; card lists the steps; done/ask/stopped is spoken. Bridge: pilotState/pilotSettings/pilot(id, goal)/pilotStop; events "pilot" as "kind|text".
 - Not tested on a real phone yet.
+- 2.9.1 (user: "It's again asking me to send. What is the point"): when Pilot is on, the web context tells the model to use PILOT, not the old ACTION WhatsApp card. `PilotRules.quickSend`: tapping Send in WhatsApp/Messages for a goal that names who and what ("Send WhatsApp to Siva: …") counts down 4 s with Cancel instead of asking Yes; every other risky tap still asks.

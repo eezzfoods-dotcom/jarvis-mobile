@@ -25,6 +25,12 @@ final class PilotRules {
     /** Taps that send, post, spend or delete wait for the user's Yes. */
     static final Pattern RISKY = Pattern.compile("(?i)\\b(send|post|publish|comment|share|reply|pay|buy|order|place order|book|checkout|delete|remove|uninstall|confirm|submit|transfer|call|subscribe|follow|unfollow|accept|allow|sign out|log ?out)\\b");
 
+    /** Sending a message he dictated (goal names who and what) in a chat app: short countdown with Cancel instead of a Yes. */
+    static boolean quickSend(String pkg, String label, String goal) {
+        return pkg != null && (pkg.startsWith("com.whatsapp") || pkg.contains("messaging") || pkg.contains("mms"))
+            && label != null && label.trim().matches("(?i)send( message)?") && goal != null && goal.matches("(?is).*\\b(send|message|tell|text|whatsapp)\\b.*:.+");
+    }
+
     static boolean refuseGoal(String goal) { return goal == null || MONEY_GOAL.matcher(goal).find(); }
     static boolean risky(String label, boolean modelSaysRisky) { return modelSaysRisky || (label != null && RISKY.matcher(label).find()); }
 }
