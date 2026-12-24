@@ -6,7 +6,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 
 ## Rules
 - Never commit API keys or the signing keystore. Keys live only on the phone (localStorage and SharedPreferences).
-- Bump the `sw.js` cache name (`jarvis-vNN`, now v51) on every web change, or phones keep old files.
+- Bump the `sw.js` cache name (`jarvis-vNN`, now v52) on every web change, or phones keep old files.
 - The user is in India and uses a Samsung phone. Install steps for a sideloaded APK:
   - Pause Play Protect, install, then turn it back on.
   - Settings → Apps → JARVIS → ⋮ → Allow restricted settings (needed for message access).
@@ -113,3 +113,4 @@ Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis b
 - Web: reply line `PILOT {"goal"}`; card lists the steps; done/ask/stopped is spoken. Bridge: pilotState/pilotSettings/pilot(id, goal)/pilotStop; events "pilot" as "kind|text".
 - Not tested on a real phone yet.
 - 2.9.1 (user: "It's again asking me to send. What is the point"): when Pilot is on, the web context tells the model to use PILOT, not the old ACTION WhatsApp card. `PilotRules.quickSend`: tapping Send in WhatsApp/Messages for a goal that names who and what ("Send WhatsApp to Siva: …") counts down 4 s with Cancel instead of asking Yes; every other risky tap still asks.
+- 2.9.2 (web only, user: "still the same"): pilot.js wraps `tools.action`, so an ACTION whatsapp/sms with text and a name/number goes to Pilot ("Send WhatsApp to <name>: <text>") when Pilot is on. ACTION whatsapp now carries "name".

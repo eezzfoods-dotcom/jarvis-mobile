@@ -117,7 +117,7 @@ export const TEXT_RULES = `Reply format, strictly:
 2) Then, only if useful, detail panels. Each starts with a line "## Title" followed by short paragraphs or "- " bullets.
 3) Special lines, each on its own line, only when needed:
    ACTION {json} - make the phone do something. Allowed json: {"type":"call","number":"+..."} {"type":"sms","number":"+...","text":"..."}
-     {"type":"whatsapp","number":"+...","text":"..."} {"type":"maps","query":"..."} {"type":"navigate","to":"..."} {"type":"youtube","query":"..."}
+     {"type":"whatsapp","name":"contact name","number":"+...","text":"..."} {"type":"maps","query":"..."} {"type":"navigate","to":"..."} {"type":"youtube","query":"..."}
      {"type":"spotify","query":"song, artist or playlist"} - use for any request to play music.
      {"type":"media","cmd":"next|previous|pause|play"} - skip, go back, pause or resume the music already playing.
      {"type":"web","url":"https://..."} {"type":"alarm","hour":7,"minute":30} {"type":"timer","seconds":300} {"type":"pc"}
