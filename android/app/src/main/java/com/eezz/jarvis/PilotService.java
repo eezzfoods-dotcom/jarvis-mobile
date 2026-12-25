@@ -43,10 +43,15 @@ public class PilotService extends AccessibilityService {
     LinearLayout panel; TextView line; Button yes, no;
     volatile Boolean answer;
 
-    @Override protected void onServiceConnected() { live = this; }
+    // GPay and bank apps refuse to work while any accessibility service is on, so Pilot turns itself off
+    // after each task, or 10 minutes after being switched on if no task comes.
+    final Runnable off = () -> { if (!running) disableSelf(); };
+    void offIn(long ms) { ui.removeCallbacks(off); ui.postDelayed(off, ms); }
+
+    @Override protected void onServiceConnected() { live = this; offIn(10 * 60_000); }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
     @Override public void onInterrupt() { stop = true; }
-    @Override public void onDestroy() { live = null; stop = true; super.onDestroy(); }
+    @Override public void onDestroy() { ui.removeCallbacks(off); live = null; stop = true; super.onDestroy(); }
 
     interface Out { void say(String type, String text); }
 
@@ -54,7 +59,7 @@ public class PilotService extends AccessibilityService {
     void run(String goal, String key, Out out) {
         if (running) { out.say("error", "Pilot is already working on something."); return; }
         if (PilotRules.refuseGoal(goal)) { out.say("error", "Pilot doesn't do payments, banking, passwords or codes. Please do that yourself."); return; }
-        running = true; stop = false;
+        running = true; stop = false; ui.removeCallbacks(off);
         showPanel("Pilot: " + goal);
         JSONArray done = new JSONArray();
         try {
@@ -89,6 +94,7 @@ public class PilotService extends AccessibilityService {
         } finally {
             running = false;
             hidePanel();
+            offIn(1500);
         }
     }
 

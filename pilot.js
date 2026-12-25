@@ -11,14 +11,15 @@ function state() {
   if (!el) return;
   const s = can ? NATIVE.pilotState() : 'none';
   el.textContent = s === 'none' ? 'Needs the Jarvis Android app 2.9 or newer.' : s === 'off'
-    ? 'Off. Tap the button, then Installed apps → JARVIS Pilot → On.' : 'On. Say "Pilot, …" or ask Jarvis to do something on the phone.';
+    ? 'Off. Tap the button, then Installed apps → JARVIS Pilot → On. It turns itself off after each task (and after 10 min unused) so GPay keeps working.'
+    : 'On. Say "Pilot, …". It turns itself off after the task so GPay keeps working.';
 }
 
 export function pilot(v) {
   const goal = String(v?.goal ?? v ?? '').trim();
   if (!goal) return;
   if (!can) { toast('Pilot needs the Jarvis Android app 2.9'); return; }
-  if (NATIVE.pilotState() === 'off') { toast('Turn on Pilot first: ⚙ → Turn on Pilot'); return; }
+  if (NATIVE.pilotState() === 'off') { toast('Pilot is off (it turns itself off so GPay works). Switch on JARVIS Pilot, then ask again.'); NATIVE.pilotSettings(); return; }
   const id = 'pilot' + ++seq, el = card('act', `<h2>🧭 Pilot</h2><p><b>${esc(goal)}</b></p><ol></ol>`, true);
   addCard(el);
   onNative(id, (type, d) => {
@@ -51,7 +52,7 @@ if (can) {
     pilot(`Send ${a.type === 'sms' ? 'SMS' : 'WhatsApp'} to ${who}: ${text}`);
     return 'sending with Pilot';
   };
-  ext.context.push(() => NATIVE.pilotState() === 'off' ? 'Pilot is installed but turned off: if he asks you to use the phone for him, say to turn it on in ⚙ first.'
+  ext.context.push(() => NATIVE.pilotState() === 'off' ? 'Pilot is off (it turns itself off after each task so GPay works). If he asks you to do something on the phone or send a WhatsApp, still write the PILOT line: the app opens the switch for him.'
     : 'Pilot is ON. To send a WhatsApp or SMS message, or do anything inside an app, use a PILOT line (not an ACTION link or a confirm card). ' +
       'Put the contact name and his exact words in the goal, e.g. PILOT {"goal":"Send WhatsApp to Siva: reaching in 10 mins"}.');
 }

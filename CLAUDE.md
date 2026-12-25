@@ -6,7 +6,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 
 ## Rules
 - Never commit API keys or the signing keystore. Keys live only on the phone (localStorage and SharedPreferences).
-- Bump the `sw.js` cache name (`jarvis-vNN`, now v52) on every web change, or phones keep old files.
+- Bump the `sw.js` cache name (`jarvis-vNN`, now v53) on every web change, or phones keep old files.
 - The user is in India and uses a Samsung phone. Install steps for a sideloaded APK:
   - Pause Play Protect, install, then turn it back on.
   - Settings → Apps → JARVIS → ⋮ → Allow restricted settings (needed for message access).
@@ -27,7 +27,7 @@ Personal voice assistant. A web app (PWA) plus an Android app wrapper.
 - Feature modules: `biz.js`, `watch.js` (watchlist), `meet.js` (meeting notes), `interp.js` (interpreter), `vault.js` (visual memory), `play.js` (tutor and story), `scan.js`, `home.js` (weather and briefing).
 
 ## Android app (`android/`)
-- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.9.1 (versionCode 21).
+- Java with no androidx: package `com.eezz.jarvis`, minSdk 29, targetSdk 36. Current version is 2.9.3 (versionCode 22).
 - `MainActivity`: a WebView that loads the live site, with the `JarvisNative` bridge (Spotify play, media keys, open intents, TTS and speech recognition, messages, ringer).
 - `MsgService`: NotificationListener for WhatsApp and SMS. Handles replies and the find-my-phone ring. Never speaks new messages (removed in 2.4).
 - Build:
@@ -114,3 +114,4 @@ Plan: Android Auto only allows media, messaging and navigation apps, so Jarvis b
 - Not tested on a real phone yet.
 - 2.9.1 (user: "It's again asking me to send. What is the point"): when Pilot is on, the web context tells the model to use PILOT, not the old ACTION WhatsApp card. `PilotRules.quickSend`: tapping Send in WhatsApp/Messages for a goal that names who and what ("Send WhatsApp to Siva: …") counts down 4 s with Cancel instead of asking Yes; every other risky tap still asks.
 - 2.9.2 (web only, user: "still the same"): pilot.js wraps `tools.action`, so an ACTION whatsapp/sms with text and a name/number goes to Pilot ("Send WhatsApp to <name>: <text>") when Pilot is on. ACTION whatsapp now carries "name".
+- 2.9.3 (user: GPay refused to pay while Pilot was on): PilotService calls `disableSelf()` 1.5 s after each task and 10 min after being switched on with no task. A PILOT request while off opens the Accessibility switch (`pilotSettings`).
